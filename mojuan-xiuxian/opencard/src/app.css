@@ -1,0 +1,34 @@
+page {
+  height: 100%;
+}
+
+:root {
+  font-size: 16px !important;
+  --text-primary: #fff4d7;
+  --text-secondary: #e1d3ad;
+  --text-tertiary: #b5c8be;
+  --text-quaternary: #9cb5aa;
+  --text-disabled: #7b9285;
+  --text-inverse: #102f32;
+  --line-primary: #d8b674;
+  --line-default: #9d895e;
+  --line-subtle: #42625f;
+  --bg-primary: #102f32;
+  --bg-default: #163d40;
+  --bg-subtle: #285154;
+  --status-warning: #eab467;
+  --status-success: #4ab99b;
+  --status-info: #d8b674;
+  --status-error: #c3412b;
+  --widget-bg: var(--bg-default);
+  --widget-border: var(--line-default);
+  --cta-bg: #ac301e;
+  --cta-fg: #fff4d7;
+  --space-sm: 0.25rem;
+  --space-lg: 0.5rem;
+  --space-xl: 0.75rem;
+  --space-2xl: 1rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-full: 999px;
+}

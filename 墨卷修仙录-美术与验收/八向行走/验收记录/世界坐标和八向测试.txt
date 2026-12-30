@@ -1,0 +1,45 @@
+✔ reverse on same side of first touch and coalesce intermediate events (1.7487ms)
+✔ zero delta, long hold, release, cancel and new tap leave no drift (0.4147ms)
+✔ octant 0: nearest heading, capped speed, tiny step, idle and change direction (0.8454ms)
+✔ octant 1: nearest heading, capped speed, tiny step, idle and change direction (0.5403ms)
+✔ octant 2: nearest heading, capped speed, tiny step, idle and change direction (0.2108ms)
+✔ octant 3: nearest heading, capped speed, tiny step, idle and change direction (0.1983ms)
+✔ octant 4: nearest heading, capped speed, tiny step, idle and change direction (0.2799ms)
+✔ octant 5: nearest heading, capped speed, tiny step, idle and change direction (0.1747ms)
+✔ octant 6: nearest heading, capped speed, tiny step, idle and change direction (0.1769ms)
+✔ octant 7: nearest heading, capped speed, tiny step, idle and change direction (0.329ms)
+✔ diagonal speed cap, wind riding, no legacy screen clamp, reverse immediately (0.1137ms)
+✔ 1s drag at 30fps / 30Hz input (0.2535ms)
+✔ 1s drag at 60fps / 60Hz input (0.4946ms)
+✔ 1s drag at 90fps / 90Hz input (0.207ms)
+✔ 1s drag at 120fps / 120Hz input (0.1725ms)
+✔ 1s drag at 60fps / 30Hz input (0.0939ms)
+✔ 1s drag at 120fps / 60Hz input (0.1441ms)
+✔ 1s drag at 120fps / 30Hz input (0.095ms)
+✔ level up while dragging, then start another path (1.1814ms)
+✔ pause and resume drops the previously tracked touch (0.0775ms)
+✔ fatal collision cancels input (0.1088ms)
+✔ finger ID 0, reordered arrays, another finger lifted, missing events, local coordinates (1.0208ms)
+✔ step animation tracks distance at variable frame and input rates (0.6382ms)
+✔ unbounded travel, screen-relative spawning and restarts in all eight directions (7.0945ms)
+✔ translated world: stationary orbs, elixirs and banners, pickup by distance, contact and death (0.8448ms)
+✔ identical replay in distant world coordinates preserves pursuit, attacks and loot (7.806ms)
+✔ distant entities: cull ordinary foes and orbs, retain boss health and loot timers (0.2468ms)
+✔ all four arrival edges track the current frame and a crowded field keeps the boss (2.3462ms)
+✔ full orb pool retains rewards and keeps the demon relic anchored at the kill site (1.3364ms)
+✔ camera scrolls enemy, pickup, banner and combat text, preserving orbit, HUD and finger (3.179ms)
+✔ camera remains stable while art loads and after damage, pause and defeat (1.2265ms)
+✔ drawGame centers the animated player in all 8 headings before and after release (18.3614ms)
+✔ mirrored meadow covers the whole viewport at positive and negative tile seams (9.8134ms)
+✔ meadow and scenery scroll opposite to the exact player step in all octants (30.1823ms)
+✔ scenery is repeatable at distant coordinates and fades behind the hero (0.4093ms)
+✔ actual atlas rows, west-facing mirrors and cancellation when changing schools (6.2441ms)
+✔ moving enemies soften nearby landmarks, with no flicker from stacked foes (8.3631ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 293.2926

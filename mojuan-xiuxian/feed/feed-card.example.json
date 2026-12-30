@@ -1,0 +1,21 @@
+{
+  "AppID": "tt56a3201ec8ec186801",
+  "CardAppID": "tta6a8d01538e7e86022",
+  "PlanName": "休闲游戏 - 墨卷修仙录",
+  "TemplateType": 5,
+  "TemplateStyleType": 6,
+  "DataFetchMode": "dynamic",
+  "CardBackgroundUrl": "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/cd0b95ffd08f.png",
+  "BgMusicUrl": "https://lf-aihub.douyinvod.com/obj/developer/card_7724357471644732169_ext/d2a40506853d.wav",
+  "Button": "入道修仙",
+  "RecommendReasonPrefix": "国风水墨",
+  "RecommendReasonSuffix": "修仙割草",
+  "PrimaryColor": "#545045",
+  "ContentInfoList": [
+    {
+      "PageIndex": "pages/index/index",
+      "PageURL": ""
+    }
+  ],
+  "BgmConfig": { "auto_play": true, "landing_behavior": "pause", "bgm_ducking_volume": 0.2 }
+}

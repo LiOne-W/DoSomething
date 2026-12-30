@@ -1,0 +1,327 @@
+@import "weapp-tailwindcss";
+@import "@open-dy/vibecoding-sdk-taro/ui/tailwind.css";
+
+.game-one-screen, .opening, .paper-panel, .school-list, .school-copy, .upgrade-copy,
+.vitals, .hud-score, .tally-item {
+  display: flex;
+  flex-direction: column;
+}
+.game-one-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  color: #192e2b;
+  background: #f3efe4;
+  font-family: "KaiTi", "STKaiti", "Songti SC", "Noto Serif SC", serif;
+}
+.game-stage {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.nav-paper { position: relative; flex: none; width: 100%; background: #f3efe4; }
+.game-canvas-fill, .opening, .veil, .battle-ui {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.game-canvas-fill { display: block; touch-action: none; }
+.game-overlay-pass-through { pointer-events: none; }
+.game-overlay-interactive { pointer-events: auto; }
+.opening {
+  overflow: hidden;
+  background: #f3efe4;
+}
+.opening-art {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #f3efe4;
+}
+.scroll-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100vw;
+  min-height: 100%;
+}
+.ink-tide {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 18%;
+  background: linear-gradient(180deg, rgba(243,239,228,0), #f3efe4);
+}
+.school-list {
+  position: relative;
+  flex: 0 0 48%;
+  justify-content: space-between;
+  padding: 0 5.2% 0.6rem;
+  background: #f3efe4;
+}
+.paper-texture, .panel-texture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.level-texture { opacity: 0.68; }
+.paper-texture { opacity: 0.58; }
+.chapter, .instruction, .panel-title, .panel-note, .upgrade, .learned-list,
+.tally, .primary, .secondary, .stamp {
+  position: relative;
+}
+.chapter, .school, .school-heading, .hud, .hud-line, .wave-line,
+.pause-hit, .pause-glyph, .veil, .upgrade, .tally, .primary, .secondary, .stamp {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.chapter {
+  justify-content: center;
+  width: 100%;
+  height: 2.6rem;
+  color: #762f23;
+}
+.hairline { width: 2.8rem; height: 1px; background-color: #b59962; }
+.chapter-label { margin: 0 0.96rem; letter-spacing: 0.23rem; font-weight: bold; }
+.school {
+  position: relative;
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 6.6rem;
+  margin: 0.28rem 0;
+  padding: 0 0.98rem 0 0.25rem;
+  border-bottom: 1px solid rgba(126,106,78,0.38);
+  background: linear-gradient(90deg,rgba(242,238,226,0),rgba(255,254,248,0.65),rgba(242,238,226,0));
+  overflow: hidden;
+}
+.portrait {
+  position: relative;
+  width: 5.32rem;
+  height: 5.32rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.portraits { position: absolute; top: 0; width: 300%; height: 100%; max-width: none; }
+.school-copy, .upgrade-copy { flex: 1 1 0; min-width: 0; margin: 0 0.45rem; }
+.school-heading { margin-bottom: 0.18rem; }
+.school-name, .upgrade-title { font-weight: bold; letter-spacing: 0.15rem; line-height: 1.6rem; }
+.combat-type {
+  margin-left: 0.58rem;
+  padding: 0.08rem 0.33rem;
+  line-height: 1rem;
+  border-radius: 0.13rem;
+  letter-spacing: 0.1rem;
+  color: #a13929;
+  border: 1px solid #a64b3b;
+  transform: rotate(-3deg);
+}
+.school-desc { line-height: 1.18rem; color: #382d1f; }
+.chevron {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-top: 2px solid #865a29;
+  border-right: 2px solid #865a29;
+  transform: rotate(45deg);
+}
+.instruction {
+  line-height: 2.1rem;
+  text-align: center;
+  color: #515452;
+  letter-spacing: 0.035rem;
+}
+.is-pressed { transform: scale(0.975); opacity: 0.84; }
+
+/* 顶栏只把暂停区域留给点击，其余热区穿透到战场。 */
+.hud {
+  height: 3.9rem;
+  padding-left: 0.6rem;
+  width: 100%;
+  color: #fdf2d9;
+  background: linear-gradient(105deg, #151819, #394343 56%, #212224);
+  border-bottom: 2px solid #b69357;
+}
+.portrait.compact {
+  width: 2.78rem;
+  height: 2.78rem;
+  background-color: #e6d7af;
+  border-radius: 50%;
+  border: 1px solid #f5d695;
+}
+.vitals { flex: 1 1 0; margin: 0 0.5rem 0 0.46rem; }
+.hud-line { justify-content: space-between; margin-bottom: 0.23rem; }
+.realm-name { font-weight: bold; line-height: 1.1rem; }
+.life-number { color: #ffedd4; }
+.meter { background: #121416; border-radius: 0.12rem; height: 0.45rem; overflow: hidden; }
+.cultivation-line { display: flex; flex-direction: row; align-items: center; margin-top: 0.15rem; }
+.cultivation { flex: 1; height: 0.28rem; }
+.cultivation-number { margin-left: 0.4rem; line-height: 1rem; color: #bbecdd; }
+.life { height: 100%; background: linear-gradient(90deg,#a42920,#ed7654); }
+.experience { height: 100%; background: linear-gradient(90deg,#3a877d,#b3dac6); }
+.hud-score {
+  flex-shrink: 0;
+  min-width: 3.5rem;
+  padding-left: 0.48rem;
+  border-left: 1px solid rgba(223,201,151,0.35);
+  align-items: center;
+}
+.timer { color: #ffe29d; font-weight: bold; line-height: 1.33rem; }
+.kills { line-height: 1.05rem; }
+.pause-hit { justify-content: center; width: 3.45rem; height: 100%; }
+.pause-glyph {
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 1px solid #d7b776;
+  background: #222629;
+}
+.pause-bar { width: 0.22rem; height: 0.86rem; margin: 0 0.12rem; background: #ffe2a2; }
+.wave-line { padding: 0.35rem 0.56rem; flex-wrap: wrap; row-gap: 0.14rem; }
+.wave-note, .buff {
+  color: #0c3331;
+  line-height: 1.28rem;
+  font-weight: bold;
+  background: rgba(250,247,236,0.89);
+  padding: 0.13rem 0.48rem;
+  border-radius: 0.14rem;
+  margin-right: 0.3rem;
+}
+.buff { color: #9e3f1b; }
+.touch-tip {
+  margin-left: auto;
+  text-align: center;
+  padding: 0.19rem 0.58rem;
+  border-radius: 0.16rem;
+  letter-spacing: 0.03rem;
+  color: #fff2cf;
+  background: rgba(31,35,34,0.9);
+}
+
+.veil { justify-content: center; background: rgba(22,23,26,0.62); }
+.paper-panel {
+  width: 88%;
+  padding: 1.1rem 1.3rem 1.25rem;
+  align-items: center;
+  position: relative;
+  background: #f3e9d7;
+  box-shadow: 0 10px 32px rgba(20,22,22,0.38);
+  animation: unroll 180ms ease-out;
+}
+@keyframes unroll {
+  from { transform: translateY(0.6rem); opacity: 0.96; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.paper-panel .chapter { color: #a33320; height: 2rem; }
+.paper-panel .chapter-label { letter-spacing: 0.12rem; }
+.panel-title {
+  color: #252420;
+  text-shadow: 1px 1px 0 #f9f3e7;
+  line-height: 2.65rem;
+  letter-spacing: 0.14rem;
+  font-weight: bold;
+  text-align: center;
+}
+.panel-note { color: #4a3822; line-height: 1.35rem; margin: 0.32rem 0 0.88rem; text-align: center; }
+.upgrade {
+  width: 100%;
+  padding: 0.62rem 0.5rem 0.62rem 0;
+  border-top: 1px solid #cfb984;
+}
+.manual {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 3.68rem;
+  height: 3.68rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.manual-sheet { position: absolute; width: 400%; height: 400%; max-width: none; }
+.manual-small { width: 2.95rem; height: 2.95rem; }
+.learned-list {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  width: 100%;
+  margin: 0.15rem 0 0.88rem;
+}
+.learned-skill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 33.33%;
+}
+.learned-title { margin: 0.16rem 0; color: #173c39; font-weight: bold; }
+.learned-level { color: #9a321f; }
+.stamp {
+  justify-content: center;
+  color: #fff0cc;
+  text-align: center;
+  border-radius: 0.23rem;
+  width: 2.72rem;
+  height: 2.72rem;
+  box-shadow: inset 0 0 0 2px #f1dfb4, inset 0 0 0 3px #bc985c;
+  transform: rotate(-5deg);
+}
+.upgrade-copy { margin-left: 0.58rem; }
+.upgrade-title { letter-spacing: 0.06rem; }
+.rank { color: #9a321f; margin-left: 0.55rem; }
+.tally {
+  width: 100%;
+  padding: 0.75rem 0;
+  margin: 0.66rem 0 0.85rem;
+  border-top: 1px solid #cfb984;
+  border-bottom: 1px solid #cfb984;
+}
+.tally-item { flex: 1; text-align: center; color: #665137; }
+.tally-value { color: #124441; font-weight: bold; line-height: 2rem; }
+.primary, .secondary {
+  width: 100%;
+  justify-content: center;
+  min-height: 3.2rem;
+  border-radius: 0.2rem;
+  letter-spacing: 0.16rem;
+  font-weight: bold;
+}
+.primary {
+  color: #fff5da;
+  border: 1px solid #a5692e;
+  background: linear-gradient(105deg,#1c2021,#394342,#202122);
+  box-shadow: inset 0 0 0 2px #202222, inset 0 0 0 3px #d9a568;
+}
+.secondary { color: #7a3526; }
+@media (max-aspect-ratio: 9/20) {
+  .school-list { flex-basis: 50%; padding-bottom: 1.35rem; }
+}
+@media (min-aspect-ratio: 1/2) {
+  .school-list { flex-basis: 49%; padding-bottom: 0.32rem; }
+  .school-list .chapter { height: 1.85rem; }
+  .school { margin: 0.18rem 0; }
+  .portrait { height: 4.8rem; width: 4.8rem; }
+  .instruction { line-height: 1.75rem; }
+}
+@media (min-aspect-ratio: 3/5) {
+  .school-list { flex-basis: 52%; }
+  .school-name { line-height: 1.2rem; }
+  .scroll-image { top: -3vw; }
+  .school-heading { margin-bottom: 0.05rem; }
+  .school-list .chapter { height: 1.5rem; }
+  .instruction { display: none; }
+  .upgrade { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+}

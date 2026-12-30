@@ -1,0 +1,27 @@
+# Local interest-card tooling and generated previews
+.dycard/
+.artifacts/
+.agents/
+.claude/
+.cursor/
+.workbuddy/
+.tmp/
+node_modules/
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.local
+/mojuan-xiuxian/feed/feed-card.json
+.DS_Store
+Thumbs.db
+
+# Local archives and historical publishing records
+/墨卷修仙录-美术与验收/发布素材/重建前备份/
+/墨卷修仙录-美术与验收/发布素材/墨卷修仙录-发布素材.zip
