@@ -1,7 +1,7 @@
 @import "weapp-tailwindcss";
 @import "@open-dy/vibecoding-sdk-taro/ui/tailwind.css";
 
-.game-one-screen, .opening, .paper-panel, .school-list, .school-copy, .upgrade-copy,
+.game-one-screen, .opening, .paper-panel, .upgrade-copy,
 .vitals, .hud-score, .tally-item {
   display: flex;
   flex-direction: column;
@@ -33,41 +33,165 @@
 .game-overlay-pass-through { pointer-events: none; }
 .game-overlay-interactive { pointer-events: auto; }
 .opening {
+  align-items: center;
   overflow: hidden;
-  background: #e8e6de;
+  color: #fcf4df;
+  background: #142127;
+  padding-bottom: 0.55rem;
 }
-.opening-art {
-  position: relative;
-  flex: 1 1 0;
-  width: 100%;
-  min-height: 0;
-  overflow: hidden;
-  background: #e8e6de;
-}
-.scroll-image {
+.deck-night, .deck-painting, .deck-shade {
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
-  height: 100vw;
-  min-height: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.ink-tide {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 13%;
-  background: linear-gradient(180deg, rgba(18,24,28,0), rgba(17,22,27,0.85));
-}
-.school-list {
+.deck-title, .deck-controls, .deck-progress, .deck-turn, .deck-name, .deck-start {
   position: relative;
-  flex: 0 0 48%;
-  justify-content: space-between;
-  padding: 0 6.6% 0.6rem;
-  background: #e8e6de;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
 }
-.paper-texture, .panel-texture {
+.deck-title {
+  flex: none;
+  height: 3.5rem;
+  font-weight: bold;
+  letter-spacing: 0.3rem;
+  color: #f5e1b1;
+}
+.deck-rule { height: 1px; background: #b0966d; width: 3rem; margin: 0 1rem; }
+.deck-stage {
+  position: relative;
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+}
+.deck-card {
+  position: absolute;
+  left: 14%;
+  top: 10%;
+  width: 72%;
+  height: 88%;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 50% 70%;
+  border-radius: 0.62rem;
+  background: #e7dfcc;
+  border: 2px solid #dec495;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+}
+/* 矮屏以画作顶边为锚点裁切衣摆，留住发冠。 */
+.deck-ink {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  padding-top: 150%;
+  box-sizing: border-box;
+}
+/* 原图保持不变。头部与衣袍分别羽化，让纸底和云气保留原来的灰度。 */
+.deck-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-backdrop-filter: saturate(128%);
+  backdrop-filter: saturate(128%);
+  -webkit-mask-image: var(--figure-mask);
+  mask-image: var(--figure-mask);
+}
+.deck-tint-sword {
+  --figure-mask: radial-gradient(ellipse 17% 16% at 50% 22%, black 60%, transparent),
+    radial-gradient(ellipse 31% 36% at 50% 64%, black 72%, transparent),
+    radial-gradient(ellipse 53% 34% at 48% 91%, black 76%, transparent),
+    radial-gradient(ellipse 9% 17% at 84% 62%, black 55%, transparent);
+}
+.deck-tint-poison {
+  --figure-mask: radial-gradient(ellipse 21% 16% at 48% 20%, black 69%, transparent),
+    radial-gradient(ellipse 14% 12% at 63% 35%, black 60%, transparent),
+    radial-gradient(ellipse 29% 33% at 50% 61%, black 78%, transparent),
+    radial-gradient(ellipse 39% 29% at 51% 92%, black 74%, transparent);
+}
+.deck-tint-corpse {
+  --figure-mask: radial-gradient(ellipse 18% 17% at 50% 22%, black 64%, transparent),
+    radial-gradient(ellipse 10% 15% at 86% 31%, black 60%, transparent),
+    radial-gradient(ellipse 33% 35% at 51% 60%, black 73%, transparent),
+    radial-gradient(ellipse 51% 31% at 48% 90%, black 73%, transparent);
+}
+.deck-seal {
+  position: absolute;
+  left: 6%;
+  top: 6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 1.38rem;
+  padding: 0.16rem 0;
+  border-radius: 0.15rem 0.08rem 0.19rem 0.12rem;
+  border: 1px solid #782f29;
+  box-shadow: inset 0 0 0 1px #ddbd9e;
+  background: rgba(132,43,34,0.9);
+  color: #f8ead4;
+  line-height: 1.07rem;
+  font-weight: bold;
+  transform: rotate(-3deg);
+}
+.deck-frame {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0.85rem rgba(105,66,27,0.18);
+  border-radius: 0.45rem;
+}
+.deck-shade { background: #0c1820; }
+.deck-fallback { color: #30291e; position: absolute; top: 44%; width: 100%; text-align: center; }
+.deck-controls { flex: none; width: 83%; height: 3.3rem; justify-content: space-between; }
+.deck-turn { width: 3.6rem; height: 100%; }
+.deck-prev, .deck-next {
+  width: 0.88rem;
+  height: 0.88rem;
+  border-right: 2px solid #efd192;
+  border-top: 2px solid #efd192;
+  transform: rotate(45deg);
+}
+.deck-prev { transform: rotate(-135deg); }
+.deck-name { font-weight: bold; letter-spacing: 0.2rem; text-shadow: 0 2px 4px #070f12; }
+.deck-desc, .deck-tip { text-shadow: 0 1px 3px #060c10; position: relative; color: #f5eddb; line-height: 1.45rem; letter-spacing: 0.06rem; }
+.deck-progress { height: 1.9rem; }
+.deck-dot, .deck-jewel {
+  width: 0.4rem;
+  height: 0.4rem;
+  transform: rotate(45deg);
+  border: 1px solid #ccaa73;
+  margin: 0 0.42rem;
+}
+.deck-current { background: #ffe3a1; box-shadow: 0 0 7px #ffbc65; }
+.deck-start {
+  flex: none;
+  height: 3.25rem;
+  width: 68%;
+  background: linear-gradient(100deg,#74271e,#ac4331,#72251c);
+  box-shadow: inset 0 0 0 2px #702519, inset 0 0 0 3px #c5915b, 0 4px 12px rgba(0,0,0,0.35);
+  border: 1px solid #e2c284;
+  font-weight: bold;
+  letter-spacing: 0.24rem;
+}
+.deck-jewel { background: #ebca8e; margin: 0 1.15rem; }
+.deck-tip { background: linear-gradient(90deg,transparent,#081419dc 20%,#081419dc 80%,transparent); width: 80%; text-align: center; color: #f4ebd8; line-height: 2.1rem; }
+@media (min-aspect-ratio: 1/2) {
+  .deck-card { left: 19%; width: 62%; }
+  .deck-title { height: 2.9rem; }
+  .deck-progress { height: 1.48rem; }
+  .deck-controls { height: 3rem; }
+  .deck-tip { line-height: 1.7rem; }
+}
+@media (min-aspect-ratio: 3/5) {
+  .deck-card { left: 22%; width: 56%; }
+  .deck-progress { height: 1.1rem; }
+}
+
+.panel-texture {
   position: absolute;
   left: 0;
   top: 0;
@@ -76,12 +200,11 @@
   pointer-events: none;
 }
 .level-texture { opacity: 0.91; }
-.paper-texture { opacity: 1; }
-.chapter, .instruction, .panel-title, .panel-note, .upgrade, .learned-list,
+.chapter, .panel-title, .panel-note, .upgrade, .learned-list,
 .tally, .primary, .secondary, .stamp {
   position: relative;
 }
-.chapter, .school, .school-heading, .hud, .hud-line, .wave-line,
+.chapter, .school-heading, .hud, .hud-line, .wave-line,
 .pause-hit, .pause-glyph, .veil, .upgrade, .tally, .primary, .secondary, .stamp {
   display: flex;
   flex-direction: row;
@@ -95,24 +218,7 @@
   border-top: 1px solid #9d8055;
 }
 .hairline { width: 2.8rem; height: 1px; background-color: #b59962; }
-.school-list .chapter-label {
-  padding: 0.14rem 1.36rem;
-  color: #fcf4dc;
-  background: linear-gradient(95deg,rgba(29,31,32,0),#21252a 15%,#26292a 82%,rgba(31,32,35,0));
-}
 .chapter-label { margin: 0 0.96rem; letter-spacing: 0.23rem; font-weight: bold; }
-.school {
-  position: relative;
-  width: 100%;
-  flex: 1 1 0;
-  min-height: 0;
-  max-height: 6.6rem;
-  margin: 0.28rem 0;
-  padding: 0 0.74rem 0 0.12rem;
-  border-bottom: 1px solid rgba(126,106,78,0.38);
-  background: linear-gradient(90deg,rgba(242,238,226,0),rgba(249,248,243,0.76),rgba(242,238,226,0));
-  overflow: hidden;
-}
 .portrait {
   position: relative;
   width: 5.57rem;
@@ -121,10 +227,10 @@
   overflow: hidden;
   pointer-events: none;
 }
-.portraits { position: absolute; top: 0; width: 300%; height: 100%; max-width: none; }
-.school-copy, .upgrade-copy { flex: 1 1 0; min-width: 0; margin: 0 0.45rem; }
+.portraits { filter: saturate(120%); position: absolute; width: 195%; height: 292.5%; left: -47.5%; top: -25%; max-width: none; }
+.upgrade-copy { flex: 1 1 0; min-width: 0; margin: 0 0.45rem; }
 .school-heading { margin-bottom: 0.18rem; }
-.school-name, .upgrade-title { font-weight: bold; letter-spacing: 0.15rem; line-height: 1.6rem; }
+.upgrade-title { font-weight: bold; letter-spacing: 0.15rem; line-height: 1.6rem; }
 .combat-type {
   margin-left: 0.58rem;
   padding: 0.08rem 0.33rem;
@@ -143,12 +249,6 @@
   border-top: 2px solid #865a29;
   border-right: 2px solid #865a29;
   transform: rotate(45deg);
-}
-.instruction {
-  line-height: 2.1rem;
-  text-align: center;
-  color: #25272b;
-  letter-spacing: 0.035rem;
 }
 .is-pressed { transform: scale(0.975); opacity: 0.84; }
 
@@ -313,22 +413,8 @@
   box-shadow: inset 0 0 0 2px #202222, inset 0 0 0 3px #d9a568;
 }
 .secondary { color: #7a3526; }
-@media (max-aspect-ratio: 9/20) {
-  .school-list { flex-basis: 50%; padding-bottom: 1.35rem; }
-}
-@media (min-aspect-ratio: 1/2) {
-  .school-list { flex-basis: 49%; padding-bottom: 0.32rem; }
-  .school-list .chapter { height: 1.85rem; }
-  .school { margin: 0.18rem 0; }
-  .portrait { height: 4.8rem; width: 4.8rem; }
-  .instruction { line-height: 1.75rem; }
-}
 @media (min-aspect-ratio: 3/5) {
-  .school-list { flex-basis: 52%; }
-  .school-name { line-height: 1.2rem; }
   .scroll-image { top: -3vw; }
   .school-heading { margin-bottom: 0.05rem; }
-  .school-list .chapter { height: 1.5rem; }
-  .instruction { display: none; }
   .upgrade { padding-top: 0.55rem; padding-bottom: 0.55rem; }
 }

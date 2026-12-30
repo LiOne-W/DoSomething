@@ -15,7 +15,7 @@ import {
   useFrameScheduler,
   useGameVisibility,
 } from "@/lib/canvas-game"
-import { PORTRAITS, PANEL, MANUALS, SCROLL, loadAtlas, manualTile, tile, type PaintSet } from "@/game/art"
+import { DECK_ART, PANEL, MANUALS, loadAtlas, manualTile, type PaintSet } from "@/game/art"
 import { getPointerPoint, pointerEnded } from "@/lib/pointer"
 import { CustomNavSpace } from "@/components/custom-nav-space"
 import {
@@ -38,21 +38,12 @@ import {
   type UpgradeOption,
 } from "@/game/engine"
 
-const PATHS: PathId[] = ["sword", "poison", "corpse"]
+import SchoolDeck from "./SchoolDeck"
 
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60)
   const s = seconds % 60
   return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`
-}
-
-function Portrait({ path, compact }: { path: PathId; compact?: boolean }) {
-  return (
-    <View className={compact ? "portrait compact" : "portrait"}>
-      <Image className="portraits" src={PORTRAITS} webp mode="scaleToFill"
-        style={{ left: `${-tile[path] * 100}%` }} />
-    </View>
-  )
 }
 
 function ManualIcon({ option, compact }: { option: UpgradeOption; compact?: boolean }) {
@@ -309,45 +300,11 @@ export default function Index() {
       <View className="nav-paper game-overlay-pass-through"><CustomNavSpace /></View>
       <View className={playing && !canvas.canvasInitFailed ? GAME_STAGE_CLASS + " game-overlay-pass-through" : GAME_STAGE_CLASS}>
 
-        {!!menu && (
-          <View className="opening">
-            <View className="opening-art">
-              <Image className="scroll-image" src={SCROLL} mode="aspectFill" />
-              <View className="ink-tide" />
-            </View>
-            <View className="school-list">
-              <Image className="paper-texture" src={PANEL} webp mode="scaleToFill" />
-              <View className="chapter">
-                <View className="hairline" />
-                <Text className="chapter-label text-base">择一道统</Text>
-                <View className="hairline" />
-              </View>
-              {PATHS.map((id) => {
-                const info = PATH_INFO[id]
-                return (
-                  <View key={id} className="school" hoverClass="is-pressed"
-                    onClick={() => handleStart(id)}>
-                    <Portrait path={id} />
-                    <View className="school-copy">
-                      <View className="school-heading">
-                        <Text className="school-name text-xl" style={{ color: info.color }}>{info.name}</Text>
-                        <Text className="combat-type text-xs">{info.tag}</Text>
-                      </View>
-                      <Text className="school-desc text-sm">{info.desc}</Text>
-                    </View>
-                    <View className="chevron" />
-                  </View>
-                )
-              })}
-              <Text className="instruction text-xs">点选入道  ·  摇杆飞行  ·  自动攻敌</Text>
-            </View>
-          </View>
-        )}
-
+        {!!menu && <SchoolDeck start={handleStart} />}
         {!menu && (
           <View className="battle-ui game-overlay-pass-through">
             <View className="hud">
-              <Portrait path={hud.path} compact />
+              <View className="portrait compact"><Image className="portraits" src={DECK_ART[hud.path]} webp mode="scaleToFill" /></View>
               <View className="vitals">
                 <View className="hud-line">
                   <Text className="realm-name text-xs">{path.name} · {hud.realm.full}</Text>

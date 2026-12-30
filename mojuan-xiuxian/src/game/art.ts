@@ -1,9 +1,13 @@
 import type { Enemy, PathId, UpgradeId } from "./engine"
 
+export const DECK_NIGHT = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/4708e0dbb0eb.webp"
+export const DECK_ART: Record<PathId, string> = {
+  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/059622203045.webp",
+  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/39b31bdf1aef.webp",
+  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f36a2aa7bd3e.webp",
+}
 /** 三位修士、五只妖兽和飞剑共用一张透明图集。 */
-export const SCROLL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/496e1bdf00e7.jpg"
 export const ATLAS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/e57dcc9c15a9.webp"
-export const PORTRAITS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/ac7248f129c1.webp"
 export const PANEL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/fa3fb6941502.webp"
 const MEADOW = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1e5169aa7b35.webp"
 const SCENERY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/0fe956faf7c8.webp"
