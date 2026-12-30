@@ -99,7 +99,6 @@ export default function SchoolDeck({ start }: { start: (id: PathId) => void }) {
             <View key={id} className="deck-card" style={cardPose(rank, pull, exit, settling)}>
               <View className="deck-ink">
                 <Painting id={id} />
-                <View className={`deck-tint deck-tint-${id}`} />
               </View>
               <View className="deck-frame" />
               <View className="deck-seal text-sm"><Text>{seals[id][0]}</Text><Text>{seals[id][1]}</Text></View>

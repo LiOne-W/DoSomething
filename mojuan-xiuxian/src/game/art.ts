@@ -2,20 +2,20 @@ import type { Enemy, PathId, UpgradeId } from "./engine"
 
 export const DECK_NIGHT = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/4708e0dbb0eb.webp"
 export const DECK_ART: Record<PathId, string> = {
-  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/059622203045.webp",
-  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/39b31bdf1aef.webp",
-  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f36a2aa7bd3e.webp",
+  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/653293e1cb2e.webp",
+  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/3549d89122b8.webp",
+  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/3bb25db2a41d.webp",
 }
 /** 三位修士、五只妖兽和飞剑共用一张透明图集。 */
 export const ATLAS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/e57dcc9c15a9.webp"
-export const PANEL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/fa3fb6941502.webp"
+export const PANEL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/a2f6261cf74e.webp"
 const MEADOW = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1e5169aa7b35.webp"
 const SCENERY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/0fe956faf7c8.webp"
 const BESTIARY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1a99a0759c7b.webp"
 const MIST = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f1b271ec213a.webp"
 const NETHER = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/5c9ebbab7dc2.webp"
 const TREASURE = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/b73b76e7141b.webp"
-export const MANUALS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/e5f66af7cedb.webp"
+export const MANUALS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/140843d3aaa3.webp"
 
 // 每行对应一道，依次为线装书、羊皮卷、玉简与佩玉，图案与功法对应。
 export const manualTile: Record<UpgradeId, number> = {

@@ -9,7 +9,6 @@ import { useDidHide, useDidShow } from "@tarojs/taro"
 import {
   GAME_CANVAS_FILL_CLASS,
   GAME_ONE_SCREEN_CLASS,
-  GAME_STAGE_CLASS,
   toCanvasPoint,
   useCanvas2D,
   useFrameScheduler,
@@ -297,9 +296,8 @@ export default function Index() {
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       />
-      <View className="nav-paper game-overlay-pass-through"><CustomNavSpace /></View>
-      <View className={playing && !canvas.canvasInitFailed ? GAME_STAGE_CLASS + " game-overlay-pass-through" : GAME_STAGE_CLASS}>
-
+      <View className={playing && !canvas.canvasInitFailed ? "game-flow game-overlay-pass-through" : "game-flow"}>
+        <View className="nav-void game-overlay-pass-through"><CustomNavSpace /></View>
         {!!menu && <SchoolDeck start={handleStart} />}
         {!menu && (
           <View className="battle-ui game-overlay-pass-through">
@@ -340,6 +338,8 @@ export default function Index() {
           <View className="veil">
             <View className="paper-panel">
               <Image className="panel-texture level-texture" src={PANEL} webp mode="scaleToFill" />
+              <View className="panel-wash" />
+              <View className="panel-border-line" />
               <View className="chapter"><View className="hairline" /><Text className="chapter-label text-base">境界突破</Text><View className="hairline" /></View>
               <Text className="panel-title text-2xl">{hud.realm.full}</Text>
               <Text className="panel-note text-sm">择一门功法，继续修行</Text>
@@ -367,6 +367,8 @@ export default function Index() {
           <View className="veil">
             <View className="paper-panel">
               <Image className="panel-texture" src={PANEL} webp mode="scaleToFill" />
+              <View className="panel-wash" />
+              <View className="panel-border-line" />
               <View className="chapter"><View className="hairline" /><Text className="chapter-label text-base">{path.name} · {hud.realm.full}</Text><View className="hairline" /></View>
               <Text className="panel-title text-2xl">{gameover ? "此卷修行已尽" : confirmLeave ? "结束本局？" : "静心调息"}</Text>
               <View className="tally">
@@ -405,6 +407,8 @@ export default function Index() {
           <View className="veil">
             <View className="paper-panel">
               <Image className="panel-texture" src={PANEL} webp mode="scaleToFill" />
+              <View className="panel-wash" />
+              <View className="panel-border-line" />
               <Text className="panel-title text-2xl">画卷未能展开</Text>
               <View className="primary text-base" onClick={() => canvas.initCanvas()}><Text>重新打开</Text></View>
             </View>

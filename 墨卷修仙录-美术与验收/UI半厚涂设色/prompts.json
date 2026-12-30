@@ -1,0 +1,4 @@
+{
+  "manual-badges": "4×4 圆形功法徽章图表（白底等距圆章，墨黑提按外圈+描金内环+暖宣底，内绘巨剑、剑阵、雷剑、红鞘、青蛇、灵纹漩涡、双毒太极、青莲、黄符小鬼、鬼罗幡、紫魂火、玉葫摄魂、象甲护心镜、朱砂太极八卦、御风鹤羽、金色灵识天眼；纯符号不带字），裁圆并做中性白底键控去白边后导出 768×768 透明 WebP。CDN: https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/140843d3aaa3.webp",
+  "paper-panel-texture": "暖宣纸设色底纹（上 75% 干净暖宣纤维纸色，底部 22% 浓线半厚涂墨青远山与松枝，顶部微金暖晕，无轴杆无硬框），导出 768×1024 WebP 并在 CSS 叠暖纸雾色渐变保证文字可读。CDN: https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/a2f6261cf74e.webp"
+}
