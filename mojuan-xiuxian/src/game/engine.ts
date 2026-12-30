@@ -234,6 +234,8 @@ export type GameState = {
     walking: boolean;
     moved: boolean;
     invuln: number;
+    castLeft: number;
+    fallLeft: number;
     walkPhase: number;
   };
   stick: {
@@ -385,6 +387,7 @@ export function createGameState(): GameState {
     player: {
       x: GAME_W / 2, y: GAME_H / 2, dirX: 0, dirY: 0, facing: 1, heading: 2,
       moved: false, invuln: 0, walking: false, walkPhase: 0,
+      castLeft: 0, fallLeft: 0,
     },
     stick: { active: false, touchId: null, originX: 0, originY: 0, curX: 0, curY: 0, scaleY: 1 },
     enemies: [],
@@ -612,12 +615,12 @@ function damageEnemy(state: GameState, e: Enemy, raw: number, color: string, sho
   e.hitX = d > 0 ? dx / d : -DIRECTIONS[e.heading][0];
   e.hitY = d > 0 ? dy / d : -DIRECTIONS[e.heading][1];
   if (showText) {
-    const close = Math.abs(e.x - state.player.x) < 29 && Math.abs(e.y - state.player.y) < 48;
-    const tx = close ? state.player.x - 29 : e.x;
+    const close = Math.abs(e.x - state.player.x) < 44 && Math.abs(e.y - state.player.y) < 55;
+    const tx = close ? state.player.x - 37 : e.x;
     let ty = e.y - e.radius * 1.7 - 7;
     for (let i = state.floats.length - 1; i >= 0; i--) {
       const f = state.floats[i];
-      if (f.impact && f.life > 0.36 && Math.abs(f.x - tx) < 18 && Math.abs(f.y - ty) < 16) ty = f.y - 17;
+      if (f.impact && f.life > 0.25 && Math.abs(f.x - tx) < 26 && Math.abs(f.y - ty) < 20) ty = f.y - 21;
     }
     addFloat(state, tx, Math.max(ty, e.y - e.radius - 69), `${dmg}`, color, 0.9);
     state.floats[state.floats.length - 1].impact = { x: e.x, y: e.y, angle: Math.atan2(e.hitY, e.hitX), radius: e.radius };
@@ -683,11 +686,13 @@ function damagePlayer(state: GameState, raw: number) {
   const dmg = Math.max(1, Math.round(raw * (60 / (60 + armor))));
   state.hp -= dmg;
   p.invuln = 0.55;
+  p.castLeft = 0;
   state.flash = Math.max(state.flash, 0.42);
   addFloat(state, p.x + 31, p.y - 24, `-${dmg}`, CINNABAR, 1.0);
   if (state.hp <= 0) {
     state.hp = 0;
     state.status = "gameover";
+    p.fallLeft = 0.5;
     setStickEnd(state);
   }
 }
@@ -767,6 +772,7 @@ function updateSword(state: GameState, dt: number) {
       const sy = state.player.y + ay * projection;
       if ((e.x - sx) ** 2 + (e.y - sy) ** 2 > width ** 2) continue;
       s.hitTimes[e.id] = state.time;
+      beginCast(state);
       damageEnemy(state, e, damage, JADE, true, -ay, ax);
       spawnInkParticles(state, sx, sy, JADE, 3);
     }
@@ -783,9 +789,18 @@ function updateSword(state: GameState, dt: number) {
         s.hitTimes[e.id] = state.time;
         damageEnemy(state, e, damage * 0.75, JADE);
       }
-      if (swept) s.hitTimes[-1] = state.time;
+      if (swept) {
+        beginCast(state);
+        s.hitTimes[-1] = state.time;
+      }
     }
   }
+}
+
+// 同一轮命中多个目标也只起手一次，不影响伤害判定和攻击间隔。
+function beginCast(state: GameState) {
+  const p = state.player;
+  if (p.castLeft <= 0 && p.invuln <= 0.39) p.castLeft = 0.26;
 }
 
 function updatePoison(state: GameState, dt: number) {
@@ -796,6 +811,7 @@ function updatePoison(state: GameState, dt: number) {
   state.poisonTimer -= dt;
   if (state.poisonTimer <= 0) {
     state.poisonTimer = interval;
+    beginCast(state);
     for (let i = 0; i < state.enemies.length; i++) {
       const e = state.enemies[i];
       if (Math.hypot(e.x - state.player.x, e.y - state.player.y) > radius + e.radius) continue;
@@ -814,7 +830,7 @@ function updatePoison(state: GameState, dt: number) {
     if (e.poisonTick <= 0) {
       e.poisonTick = 0.8;
       damageEnemy(state, e, e.poisonDps * 0.8, JADE, false);
-      addFloat(state, e.x, e.y - e.radius, "毒", "#3b7a55", 0.7);
+      addFloat(state, e.x, e.y - e.radius - 15, "毒", "#3b7a55", 0.7);
     }
   }
 }
@@ -828,6 +844,7 @@ function updateCorpse(state: GameState, dt: number) {
     state.soulTimer = soulInterval;
     const target = nearestEnemy(state, state.player.x, state.player.y, 260);
     if (target) {
+      beginCast(state);
       const dx = target.x - state.player.x;
       const dy = target.y - state.player.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -1069,6 +1086,7 @@ export function updateGame(state: GameState, dtMs: number) {
   const cameraX = p.x - GAME_W / 2;
   const cameraY = p.y - GAME_H / 2;
   if (p.invuln > 0) p.invuln -= dt;
+  if (p.castLeft > 0) p.castLeft = Math.max(0, p.castLeft - dt);
   if (state.buffs.shield > 0) state.buffs.shield -= dt;
   if (state.buffs.haste > 0) {
     state.buffs.haste -= dt;
@@ -1337,7 +1355,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, art?: 
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     ctx.lineWidth = hit ? 3.5 : 3;
-    ctx.strokeStyle = hit ? "#382117" : "rgba(242,233,213,0.9)";
+    ctx.strokeStyle = hit ? state.path === "poison" && !f.text.startsWith("-") ? "#10251e" : "#382117"
+      : "rgba(242,233,213,0.9)";
     ctx.strokeText(f.text, f.x, f.y);
     ctx.fillStyle = hit ? f.text.startsWith("-") ? "#ff8f78"
       : state.path === "poison" ? "#e2ff86" : state.path === "corpse" ? "#f2ceff" : "#fff3ad" : f.color;

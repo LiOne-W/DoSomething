@@ -2,7 +2,7 @@
 
 ## 视觉方向
 
-画面以留白、墨线、花青与朱砂为主。卷首左侧纵题，右侧修士迎风，红日衬远峰。三道名录以半身立绘、印章和细线分行，战斗中用墨色顶栏与朱红气血条。山间浅滩铺底，楼阁、山峰、松竹错落，靠近修士或妖兽时景物淡出。突破、调息和结算以织锦镶边山水卷轴承载。
+云麓山门。卷首以墨底白字纵题，背剑修士与云中鹿角雪豹相望，朱绸与金瞳构成冷灰山色中的两处亮点。选道、突破、调息与结算共用黛绿织锦和铜头卷轴。战斗舞台是一座雾中的山门石庭，中央透光，场景在敌我靠近时淡出。
 
 - 卡面为满幅画报，左侧题字是作品名，宿主说明玩法。只保留一个能进入道统选择的动作。点按时约 120ms 收起金线高光，显示启卷状态。
 - 选择页上半幅延续画报，下部以三位修士的造型、修行方式和战法组成三行可点选的名录。剑修朱缨青衣、毒修碧衫、尸修紫衣白发。整行即入场。菜单不露对局数字。状态变化用 180ms 透明度和位移承接。重要文字用衬线、题签与黑金反差，战斗数据优先清晰。
@@ -17,25 +17,25 @@
 | ID | 用途 | 制作与预期尺寸 | 透明与位置 | 状态 | 资源映射 |
 | --- | --- | --- | --- | --- | --- |
 | atlas | 三种修士、五只妖兽和飞剑，战斗基础图集 | 原创透明 3×3 图集，576×576 | 透明，单格居中 | 可用 | src/game/art.ts |
-| flight-sword | 剑修青衣红带，飞行和悬停 | 原创五向四帧图集，640×800 | 透明，重心一致 | 可用 | src/game/art.ts |
-| flight-poison | 毒修碧衣灵扇，飞行和悬停 | 原创五向四帧图集，640×800 | 透明，重心一致 | 可用 | src/game/art.ts |
-| flight-corpse | 尸修紫衣银发，飞行和悬停 | 原创五向四帧图集，640×800 | 透明，重心一致 | 可用 | src/game/art.ts |
-| bestiary | 妖狼、妖蛛、僵尸、狐面怨灵、牛魔妖王，五向追击及攻击 | 原创 100 格，2000×500 | 透明，按朝向翻转 | 可用 | src/game/art.ts |
+| flight-sword | 剑修青衣红带，飞行、施法、受击与倒地 | 原创五向八帧图集，1280×800 | 透明，重心一致 | 可用 | src/game/art.ts |
+| flight-poison | 毒修碧衣灵扇，飞行、施法、受击与倒地 | 原创五向八帧图集，1280×800 | 透明，重心一致 | 可用 | src/game/art.ts |
+| flight-corpse | 尸修紫衣银发，飞行、施法、受击与倒地 | 原创五向八帧图集，1280×800 | 透明，重心一致 | 可用 | src/game/art.ts |
+| bestiary | 妖狼、妖蛛、僵尸、狐面怨灵、牛魔妖王，追击、蓄势、扑击、受击与倒地 | 原创 150 格，1920×1280 | 透明，按朝向翻转 | 可用 | src/game/art.ts |
 | mist | 参照图一的绿雾聚散及轻身符状态的鬼罗幡飞毯 | 原创 4×3，768×576 | 透明，动态叠加 | 可用 | src/game/art.ts |
 | nether | 图二紫焰和图三持刀小鬼 | 创作者提供的动图，各取 24 帧，1152×912 | 透明，按原有次序播放 | 可用 | src/game/art.ts |
 | treasure | 丹瓶、两色丹丸、两种符箓、灵石和三种道统宝物 | 原创 3×3，384×384 | 透明，落物中心定位 | 可用 | src/game/art.ts 与 src/game/new-effects.ts |
 | manuals | 三道与通用功法，线装书、羊皮图、玉简与玉牌 | 原创 4×4，576×576 | 透明，单格居中 | 可用 | src/game/art.ts 与 src/pages/index/index.tsx |
-| ink-panel | 山水卷轴弹窗 | 竖版 | 不透明 | 可用 | src/pages/index/index.tsx |
-| ink-front | 题字画报，修士与红日 | 1:1 | 不透明 | 可用 | src/game/art.ts 与 opencard/src/pages/index/index.tsx |
+| ink-panel | 选道与弹窗的山水卷轴 | 竖版 | 不透明 | 可用 | src/pages/index/index.tsx |
+| ink-front | 题字画报，修士与鹿角雪豹 | 1:1 | 不透明 | 可用 | src/game/art.ts 与 opencard/src/pages/index/index.tsx |
 | ink-portraits | 三道半身立绘及状态栏头像 | 3:1 横幅 | 透明三格 | 可用 | src/game/art.ts |
-| ink-ridge | 石峰、林木、塔、亭、灯 | 3×3 | 透明九格 | 可用 | src/game/art.ts |
-| ink-paper | 开阔山间浅滩地表，兼作选道宣纸 | 1:1 | 不透明 | 可用 | src/game/art.ts |
+| ink-ridge | 古松、山门、朱枫、青竹、断剑、龙柱、灯、碑、石狮 | 3×3 | 透明九格 | 可用 | src/game/art.ts |
+| ink-paper | 雾中石庭地砖 | 1:1 | 不透明 | 可用 | src/game/art.ts |
 | mountains | 保留原有松鹤山景和配乐 | 原工程 9:16 | 不透明，铺满宿主 | 可用 | feed/feed-card.json |
 
 ## OpenCard 主题
 
-采用 widget.md 满出血画报模式，12px 裁切，零内边距，唯一 FMP 在 widget-body。主图与卡面等宽，保持画幅比例，操作紧贴底部宣纸渐变。小档 343×300 收起辅助文字，保留完整题名、面部与主操作。中档 370×442 用余高展开剑光和动作提示。失败时保留画面，允许重试。无额外导航。
-暖白纸色 #f3efe4 衬墨色 #323230 提示，金线 #bd985d。主操作以墨黑到花青的渐变托起象牙白文字。
+采用 widget.md 满出血画报模式，12px 裁切，零内边距，唯一 FMP 在 widget-body。主图与卡面等宽，保持画幅比例，操作紧贴底部墨色渐变。小档 343×300 收起辅助文字，保留完整题名、面部与主操作。中档 370×442 用余高展开剑光和动作提示。失败时保留画面，允许重试。无额外导航。
+墨灰底色 #181b20，浅金题签 #e8dfc9，朱砂主操作配象牙白文字。
 
 ## MicroApp
 
@@ -49,14 +49,14 @@
   "mode": "image",
   "nativeReason": null,
   "basis": "青袍剑修、三位可选角色和可辨识的妖兽是本作玩法的核心。",
-  "visualFocus": "青袍剑修立于朱日之下，剑锋向左延伸至墨书题名，战场以相同石青衣袍和血色发带识别人物。",
+  "visualFocus": "持剑修士与云中异兽对峙，风中红绸呼应战场上的山门与残剑。",
   "assets": [
     {"id":"ink-portraits","role":"subject","observation":"花青、碧绿、紫灰三组半身立绘。","status":"ready","resourceFile":"src/game/art.ts"},
     {"id":"ink-panel","role":"scene","observation":"云纹金角和织锦边框，底部松亭远山。","status":"ready","resourceFile":"src/game/art.ts"},
     {
       "id": "ink-front",
       "role": "subject",
-      "observation": "竖题五字完整，朱日与青袍形成对比，剑锋斜向左下。",
+      "observation": "竖题五字完整，雪豹金瞳与红绸形成对比，剑锋斜向右下。",
       "status": "ready",
       "resourceFile": "src/game/art.ts"
     },
@@ -70,14 +70,14 @@
     {
       "id": "ink-paper",
       "role": "scene",
-      "observation": "淡青浅滩与石影隐现于宣纸。",
+      "observation": "带云纹的青石地面有残叶、苔痕与薄雾。",
       "status": "ready",
       "resourceFile": "src/game/art.ts"
     },
     {
       "id": "ink-ridge",
       "role": "scene",
-      "observation": "九格透明景物，山松、亭阁、朱枫、青竹、剑碑、飞瀑、灯笼、残阶和山塔。",
+      "observation": "九格透明景物，山松、山门、朱枫、青竹、断剑、龙柱、石灯、残碑和石狮。",
       "status": "ready",
       "resourceFile": "src/game/art.ts"
     },
@@ -105,7 +105,7 @@
     {
       "id": "bestiary",
       "role": "subject",
-      "observation": "五种妖兽依次排列，每种二十格。蓄势和进攻动作能看清爪牙方向。",
+      "observation": "五种妖兽依次排列，每种三十格。蓄势和进攻动作能看清爪牙方向。",
       "status": "ready",
       "resourceFile": "src/game/art.ts"
     },
@@ -166,7 +166,7 @@
       "assetIds": [
         "ink-front",
         "ink-portraits",
-        "ink-paper"
+        "ink-panel"
       ],
       "small": "保留三个触控区与战场操作，背景等比居中。",
       "larger": "画幅接收余高，战斗视野与三行交互无滚动。"
@@ -174,7 +174,7 @@
     {
       "surface": "MicroApp",
       "state": "result",
-      "focalContent": "山间浅滩上修士与妖兽交手，宝物浮在水墨地表上，突破和结算显示功法图标。",
+      "focalContent": "山门石庭中修士与妖兽交手，宝物浮在水墨地表上，突破和结算显示功法图标。",
       "assetIds": [
         "atlas",
         "ink-portraits",

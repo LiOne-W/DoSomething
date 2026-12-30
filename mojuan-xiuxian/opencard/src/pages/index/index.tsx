@@ -5,7 +5,7 @@ import { navigateToMiniProgram } from "@open-dy/vibecoding-sdk-opencard/interest
 import "./index.css";
 
 const HERO_IMAGE_URL =
-  "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/6f4fca1c5f61.jpg";
+  "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/496e1bdf00e7.jpg";
 
 type RectQuery = {
   select(selector: string): { boundingClientRect(): unknown };

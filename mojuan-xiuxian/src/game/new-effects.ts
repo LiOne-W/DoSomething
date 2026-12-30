@@ -198,12 +198,19 @@ export function drawPoisonAura(c: Brush, state: GameState, art?: PaintSet) {
   const pulse = Math.min(1, Math.max(0, 1 - (state.poisonTimer * (1 + state.levels.dayan * 0.16)) / 0.95));
   c.save();
   c.translate(state.player.x, state.player.y);
-  disk(c, 0, 0, r, hot ? "rgba(19,115,47,0.30)" : "rgba(14,103,48,0.21)");
+  const wash = c.createRadialGradient(0, 0, r * 0.24, 0, 0, r);
+  wash.addColorStop(0, "rgba(41,95,54,0)");
+  wash.addColorStop(0.79, hot ? "rgba(19,115,47,0.30)" : "rgba(14,103,48,0.19)");
+  wash.addColorStop(1, "rgba(42,115,54,0.03)");
+  c.fillStyle = wash;
+  c.beginPath();
+  c.arc(0, 0, r, 0, TAU);
+  c.fill();
   // 各缕毒烟错开约 1.54 秒的聚散周期，先向外涌起，再没入空气。
   for (let i = 0; i < 7; i++) {
     const phase = (t / 1.54 + i * 0.393) % 1;
     const a = t * 0.68 + TAU * i / 7 + 0.15 * Math.sin(i + t * 1.3);
-    const d = r * (0.41 + phase * 0.28);
+    const d = r * (0.54 + phase * 0.23);
     const x = d * Math.cos(a);
     const y = d * Math.sin(a) - (phase - 0.4) * r * 0.21;
     const size = r * (0.73 + phase * 0.49);
@@ -216,7 +223,7 @@ export function drawPoisonAura(c: Brush, state: GameState, art?: PaintSet) {
   }
   // 外沿保留实际攻击半径，淡出的内波随伤害脉冲发出。
   c.globalAlpha = 1;
-  arc(c, r, 0, TAU, 1, "rgba(21,83,45,0.26)");
+  arc(c, r, 0, TAU, 1, "rgba(21,83,45,0.12)");
   for (let i = 0; i < 5; i++) {
     const a = t * 0.47 + TAU * i / 5;
     arc(c, r, a, a + 0.62, 1.5, "rgba(47,123,34,0.64)");
@@ -288,10 +295,10 @@ export function drawSoulFlight(c: Brush, soul: GameState["souls"][number], time:
   const w = 40 + birth * 31;
   const h = w * 410 / 681;
   const strength = c.globalAlpha;
-  c.globalAlpha = strength * 0.84;
+  c.globalAlpha = strength * 0.96;
   if (art?.effect?.(c, "soul", phase, (0.5 - head) * w, -0.18 * h, w, h)) {
     c.globalAlpha = strength;
-    c.fillStyle = "rgba(182,85,255,0.76)";
+    c.fillStyle = "rgba(112,44,174,0.86)";
     c.beginPath();
     c.moveTo(-48, flick * 0.7 - 6);
     c.bezierCurveTo(-26, -flick - 1, -13, -15, 3, -4);

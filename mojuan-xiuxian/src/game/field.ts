@@ -27,9 +27,15 @@ export function shadow(ctx: Brush, x: number, y: number, width: number) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(1, 0.28)
-  ctx.fillStyle = "rgba(46,58,52,0.19)"
+  ctx.fillStyle = "rgba(41,54,53,0.13)"
   ctx.beginPath()
-  ctx.arc(0, 0, width, 0, Math.PI * 2)
+  ctx.moveTo(-width * 1.24, 1)
+  ctx.quadraticCurveTo(-width * 0.18, -width * 1.42, width, -1)
+  ctx.quadraticCurveTo(width * 0.26, width * 1.51, -width * 1.24, 1)
+  ctx.fill()
+  ctx.fillStyle = "rgba(29,45,45,0.11)"
+  ctx.beginPath()
+  ctx.arc(0, 0, width * 0.49, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 }
@@ -110,13 +116,18 @@ export function drawCultivator(ctx: Brush, state: GameState, color: string, art?
   const p = state.player
   const moving = !!(p.dirX || p.dirY)
   const fast = state.buffs.haste > 0
-  // 只改变随风飘动的袖摆和发带。悬停时保留上次的朝向。
-  const frame = Math.floor(state.time * 3.2 + p.walkPhase * 2 / Math.PI) % 4
-  const feet = p.y + 31
+  // 施法不锁移动。临终与受击优先，打断后不重放过期的出招。
+  const fallen = state.status === "gameover"
+  const flight = Math.floor(state.time * 3.2 + p.walkPhase * 2 / Math.PI) % 4
+  const frame = fallen ? (p.fallLeft > 0.34 ? 6 : 7)
+    : p.invuln > 0.39 ? 6
+    : p.castLeft > 0 ? (p.castLeft > 0.16 ? 4 : 5)
+    : flight
+  const feet = p.y + 34
   shadow(ctx, p.x, feet + 11, 14 + Math.sin(state.time * 3) * 1.65)
   if (p.walking) wind(ctx, state, color)
-  if (fast) mount(ctx, state, feet, art)
-  else {
+  if (fast && !fallen) mount(ctx, state, feet, art)
+  else if (!fallen) {
     ctx.save()
     ctx.translate(p.x, feet)
     ctx.scale(1, 0.27)
@@ -130,7 +141,7 @@ export function drawCultivator(ctx: Brush, state: GameState, color: string, art?
     }
     ctx.restore()
   }
-  if (state.buffs.shield > 0 || p.invuln > 0) {
+  if (!fallen && (state.buffs.shield > 0 || p.invuln > 0)) {
     ctx.strokeStyle = state.buffs.shield > 0 ? "#d49934" : "rgba(171,42,18,0.7)"
     ctx.lineWidth = 2
     ctx.beginPath()
@@ -138,8 +149,14 @@ export function drawCultivator(ctx: Brush, state: GameState, color: string, art?
     ctx.stroke()
   }
   ctx.save()
-  if (p.invuln > 0) ctx.globalAlpha = 0.72 + 0.28 * Math.cos(p.invuln * 38)
-  if (art?.walker) art.walker(ctx, state.path, p.heading, frame, p.x, p.y, 71)
+  if (!fallen && state.enemies.some(e => (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < (34 + e.radius) ** 2)) {
+    // 只在近身交叠时给衣袍衬一层宣纸亮边，避免遮住敌方预警。
+    ctx.shadowColor = "#fff8df"
+    ctx.shadowBlur = 6
+  }
+  if (!fallen && p.invuln > 0) ctx.globalAlpha = 0.82 + 0.18 * Math.cos(p.invuln * 38)
+  if (fallen) ctx.translate(0, 9 * Math.min(1, (0.5 - p.fallLeft) / 0.24))
+  if (art?.walker) art.walker(ctx, state.path, p.heading, frame, p.x, p.y, 77)
   else if (art?.sprite) art.sprite(ctx, tile[state.path], p.x, p.y, 54, p.facing < 0)
   else drawInkSprite(ctx, "cultivator", p.x, p.y, 2.9)
   ctx.restore()

@@ -7,13 +7,12 @@ const SIDE = 732
 const CELL = 182
 // 出生点周围手工留出一条山道。每项依次为景物、世界中心坐标和画幅。
 const GARDEN: ReadonlyArray<readonly [number, number, number, number]> = [
-  [8, 75, 145, 245], [5, 300, 150, 216],
-  [2, 24, 249, 140], [1, 305, 263, 160],
-  [6, 70, 306, 60], [4, 332, 451, 112],
-  [3, 15, 458, 146], [7, 90, 566, 88],
-  [8, 202, 696, 254], [0, 345, 640, 195], [5, 1, 685, 217],
+  [1, 184, 246, 115], [0, 24, 171, 168], [5, 324, 193, 105],
+  [6, 116, 284, 46], [6, 252, 284, 46], [2, 12, 293, 120],
+  [4, 338, 401, 126], [3, 9, 466, 141], [7, 65, 548, 75],
+  [0, 330, 596, 201], [8, 229, 626, 107], [5, 24, 682, 139],
 ]
-const SIZES = [151, 124, 136, 113, 95, 162, 63, 82, 140]
+const SIZES = [153, 162, 126, 112, 108, 113, 69, 75, 89]
 
 function seed(x: number, y: number) {
   let h = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77)
@@ -36,13 +35,18 @@ function drawGround(ctx: Brush, image: HTMLImageElement, x: number, y: number) {
       ctx.restore()
     }
   }
-  ctx.fillStyle = "rgba(213,226,228,0.1)"
+  // 薄雾提亮战斗中心，石庭四角压暗。光照只作用于地面。
+  const light = ctx.createRadialGradient(GAME_W / 2, GAME_H / 2, 24, GAME_W / 2, GAME_H / 2, 395)
+  light.addColorStop(0, "rgba(255,249,230,0.46)")
+  light.addColorStop(0.52, "rgba(204,216,214,0.16)")
+  light.addColorStop(1, "rgba(23,31,44,0.43)")
+  ctx.fillStyle = light
   ctx.fillRect(0, 0, GAME_W, GAME_H)
 }
 
 // 地表到达前保留移动参照，低网速下也能辨认前进方向。
 function drawGrass(ctx: Brush, x: number, y: number) {
-  ctx.fillStyle = "#ece9df"
+  ctx.fillStyle = "#d1d3cc"
   ctx.fillRect(0, 0, GAME_W, GAME_H)
   ctx.fillStyle = "#a2aca4"
   ctx.beginPath()

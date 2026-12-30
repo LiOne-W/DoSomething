@@ -1,13 +1,13 @@
 import type { Enemy, PathId, UpgradeId } from "./engine"
 
 /** 三位修士、五只妖兽和飞剑共用一张透明图集。 */
-export const SCROLL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/6f4fca1c5f61.jpg"
+export const SCROLL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/496e1bdf00e7.jpg"
 export const ATLAS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/e57dcc9c15a9.webp"
-export const PORTRAITS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/8d4285ace589.webp"
-export const PANEL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/b9ade342c610.webp"
-export const MEADOW = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/64c282aa8868.webp"
-const SCENERY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/fd3e2e567353.webp"
-const BESTIARY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/0bff1f53d970.webp"
+export const PORTRAITS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/ac7248f129c1.webp"
+export const PANEL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/fa3fb6941502.webp"
+const MEADOW = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1e5169aa7b35.webp"
+const SCENERY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/0fe956faf7c8.webp"
+const BESTIARY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1a99a0759c7b.webp"
 const MIST = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f1b271ec213a.webp"
 const NETHER = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/5c9ebbab7dc2.webp"
 const TREASURE = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/b73b76e7141b.webp"
@@ -22,9 +22,9 @@ export const manualTile: Record<UpgradeId, number> = {
 }
 
 const FLIGHT = {
-  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/581f323a186e.webp",
-  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/7d17eedd8fa6.webp",
-  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/8cb14e2a68ca.webp",
+  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/406eb42cae89.webp",
+  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/a6b413846a45.webp",
+  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/15a23c882d7a.webp",
 }
 
 export const tile = { sword: 0, poison: 1, corpse: 2, wolf: 3, spider: 4, jiangshi: 5, wraith: 6, demon: 7, blade: 8 }
@@ -84,7 +84,7 @@ function prepareAtlas(image: HTMLImageElement): PaintSet {
 // 东、东南、南、西南、西、西北、北、东北。西侧三个方向共享右侧的飞行姿态。
 const ROWS = [2, 1, 0, 1, 2, 3, 4, 3]
 function flightCycle(image: HTMLImageElement, path: PathId): PaintSet["walker"] {
-  const cell = image.width / 4
+  const cell = image.width / 8
   return (ctx, current, heading, frame, x, y, size) => {
     if (current !== path) return
     const flip = heading >= 3 && heading <= 5
@@ -115,7 +115,7 @@ function texture(node: Node2D, src: string, ready: (image: HTMLImageElement) => 
 
 const BEAST_COLUMN = { wolf: 0, spider: 1, corpse: 2, wraith: 3, demon: 4 }
 function monsterCycle(image: HTMLImageElement): PaintSet["beast"] {
-  const s = image.width / 20
+  const s = image.width / 15
   return (ctx, kind, dir, frame, x, y, size) => {
     const flip = dir >= 3 && dir <= 5
     if (flip) {
@@ -123,10 +123,10 @@ function monsterCycle(image: HTMLImageElement): PaintSet["beast"] {
       ctx.scale(-1, 1)
       x = -x
     }
-    // 后仰取扬爪帧，消散取收身帧，保留被击中时的八向朝向。
-    const col = frame === 4 ? 3 : frame >= 5 ? 2 : frame
-    const u = (4 * BEAST_COLUMN[kind] + col) * s
-    const v = ROWS[dir] * s
+    // 每类妖兽占两行，每朝向六格：追击两帧、蓄势、扑击、受击、倒地。
+    const index = BEAST_COLUMN[kind] * 30 + ROWS[dir] * 6 + Math.min(5, frame)
+    const u = (index % 15) * s
+    const v = Math.floor(index / 15) * s
     if (frame < 6) {
       ctx.drawImage(image, u, v, s, s, x - size / 2, y - size / 2, size, size)
     } else {
@@ -171,7 +171,7 @@ export function loadAtlas(node: Node2D, ready: (art: PaintSet) => void) {
     ready(art)
   })
   const enemies = texture(node, BESTIARY, (img) => {
-    if (img.width !== img.height * 4) return
+    if (img.width !== 1920 || img.height !== 1280) return
     art.beast = monsterCycle(img)
     ready(art)
   })
@@ -213,7 +213,7 @@ export function loadAtlas(node: Node2D, ready: (art: PaintSet) => void) {
       resetPath()
       if (!path) return
       flight = texture(node, FLIGHT[path], (img) => {
-        if (img.width * 5 !== img.height * 4) return
+        if (img.width !== 1280 || img.height !== 800) return
         art.walker = flightCycle(img, path)
         ready(art)
       })

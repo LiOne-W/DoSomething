@@ -15,7 +15,7 @@ import {
   useFrameScheduler,
   useGameVisibility,
 } from "@/lib/canvas-game"
-import { PORTRAITS, PANEL, MEADOW, MANUALS, SCROLL, loadAtlas, manualTile, tile, type PaintSet } from "@/game/art"
+import { PORTRAITS, PANEL, MANUALS, SCROLL, loadAtlas, manualTile, tile, type PaintSet } from "@/game/art"
 import { getPointerPoint, pointerEnded } from "@/lib/pointer"
 import { CustomNavSpace } from "@/components/custom-nav-space"
 import {
@@ -152,6 +152,13 @@ export default function Index() {
       previous = time
       const state = gameRef.current
       updateGame(state, dt)
+      // 战斗已停止，只播放最后半秒的受击与倒地，再打开结算卷轴。
+      if (state.status === "gameover" && state.player.fallLeft > 0) {
+        state.player.fallLeft = Math.max(0, state.player.fallLeft - dt / 1000)
+        render()
+        scheduleNextFrame(frame)
+        return
+      }
       render()
       if (time - lastHudSync > 90 || state.status !== "playing") {
         lastHudSync = time
@@ -163,7 +170,7 @@ export default function Index() {
     }
 
     render()
-    if (gameRef.current.status === "playing") {
+    if (gameRef.current.status === "playing" || gameRef.current.player.fallLeft > 0) {
       scheduleNextFrame(frame)
     }
     return () => {
@@ -309,7 +316,7 @@ export default function Index() {
               <View className="ink-tide" />
             </View>
             <View className="school-list">
-              <Image className="paper-texture" src={MEADOW} webp mode="aspectFill" />
+              <Image className="paper-texture" src={PANEL} webp mode="scaleToFill" />
               <View className="chapter">
                 <View className="hairline" />
                 <Text className="chapter-label text-base">择一道统</Text>

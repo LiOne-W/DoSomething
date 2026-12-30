@@ -86,7 +86,13 @@ export function drawImpact(ctx: Brush, path: GameState["path"], x: number, y: nu
   ctx.rotate(angle + (blade ? 0.66 : -0.18))
   ctx.globalAlpha = Math.min(1, (1 - t) * 1.7)
   if (blade) {
-    const length = radius * (1.45 + t * 0.6)
+    const length = radius * (1.62 + t * 0.68)
+    ctx.fillStyle = "#184444"
+    ctx.beginPath()
+    ctx.moveTo(-length * 1.16, 9)
+    ctx.quadraticCurveTo(0, -14, length * 1.08, -3)
+    ctx.quadraticCurveTo(0, -6, -length * 1.16, 9)
+    ctx.fill()
     ctx.fillStyle = tone
     ctx.beginPath()
     ctx.moveTo(-length, 6)
