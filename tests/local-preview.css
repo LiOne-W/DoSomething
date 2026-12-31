@@ -1,0 +1,33 @@
+/* Match src/base.css's 4vw rem scale on the centered game viewport. */
+html { --play-width: 100vw; font-size: calc(var(--play-width) / 25); }
+@media (min-aspect-ratio: 2/3) { html { --play-width: 50dvh; } }
+* { box-sizing: border-box; scrollbar-width: none; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0;
+  overflow: hidden;
+  color: #f5e1b1;
+  background: radial-gradient(ellipse at top, #31413d, #111c1c 65%, #0b1315);
+  user-select: none;
+  -webkit-user-select: none;
+}
+#game {
+  width: var(--play-width);
+  height: 100vh;
+  height: 100dvh;
+  margin: auto;
+  container: game / size;
+  box-shadow: 0 0 0 1px #be9a6066, 0 0 48px #0008;
+}
+img { display: block; -webkit-user-drag: none; }
+[role=button] { cursor: pointer; }
+[role=button]:focus-visible { outline: 2px solid #d9af6a; outline-offset: -3px; }
+[data-hover=is-pressed]:active { transform: scale(.975); opacity: .84; }
+.w-full { width: 100%; }
+.shrink-0 { flex-shrink: 0; }
+.text-xs { font-size: .75rem; line-height: 1rem; }
+.text-sm { font-size: .875rem; line-height: 1.25rem; }
+.text-base { font-size: 1rem; line-height: 1.5rem; }
+.text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+.text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+.text-2xl { font-size: 1.5rem; line-height: 2rem; }
+.text-3xl { font-size: 1.875rem; line-height: 2.25rem; }

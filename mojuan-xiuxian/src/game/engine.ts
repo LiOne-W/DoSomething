@@ -3,10 +3,18 @@
  * 国风水墨割草：剑修 / 毒修 / 尸修三道，凡人修仙功法与丹药掉落，炼气至化神境界体系。
  */
 import type { PaintSet } from "./art";
+import { BEASTS, beastIndex, type Rank } from "./bestiary";
+import { beginCast, octant, still, updateMotion, type Motion } from "./motion";
+import { clearWild, createWildState, drawThunderRim, drawWild, updateWild, wildBusy, wildHint, type WildState } from "./wild-attacks";
+import { oilBossMultiplier } from "./oil-boss";
+import { confine, finishOilFrame, oilSpeed, oilTurn, restorePoint, takeChoice } from "./oil-run";
+import { breathe, giveWick, hint, makeOil, oilHud, oilLearned, oilLevels, oilXp, type OilOps, type OilState, type OilUpgrade } from "./oil-state";
+import { poisonEntry, setLamp, spreadMist, updateOilSkill } from "./oil-skills";
+import { drawMine } from "./oil-field";
 import { drawBanner, drawLoot, drawMinion, drawPoisonAura, drawSoulFlight, drawSwordOrbit, getPoisonRadius, getSwordLength, getSwordRadius } from "./new-effects";
-import { drawCultivator, drawLeaves } from "./field";
+import { drawCultivator } from "./field";
 import { drawDeaths, drawFoe, drawImpact } from "./foes";
-import { drawTerrain } from "./terrain";
+import { drawTerrain, landscape, updateLandscape } from "./terrain";
 
 import { GAME_W, GAME_H } from "./viewport";
 export { GAME_W, GAME_H };
@@ -15,11 +23,12 @@ const MAX_ENEMIES = 80;
 const MAX_ORBS = 256;
 const MAX_DEATHS = 20;
 const HASTE_TIME = 6;
+const ELITE_CYCLE = ["wolf", "spider", "corpse", "wraith"] as const;
 // 屏幕正 Y 向下。从正东顺时针依次对应修士和妖兽的八个朝向。
 const D = Math.SQRT1_2;
 const DIRECTIONS = [[1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D], [0, -1], [D, -D]] as const;
 
-export type GameStatus = "menu" | "playing" | "levelup" | "paused" | "gameover";
+export type GameStatus = "menu" | "playing" | "levelup" | "paused" | "gameover" | "choice" | "ending";
 export type PathId = "sword" | "poison" | "corpse";
 
 export const PATH_INFO: Record<PathId, { name: string; tag: string; desc: string; color: string }> = {
@@ -28,7 +37,7 @@ export const PATH_INFO: Record<PathId, { name: string; tag: string; desc: string
   corpse: { name: "尸修", tag: "远攻", desc: "游魂索敌，拉开距离御魂追击", color: "#664586" },
 };
 
-export type UpgradeId =
+export type UpgradeId = OilUpgrade
   | "giantSword"
   | "gengArray"
   | "swordIntent"
@@ -46,6 +55,8 @@ export type UpgradeId =
 
 export type UpgradeOption = {
   id: UpgradeId;
+  detail?: string;
+  tile?: number;
   title: string;
   desc: string;
   icon: string;
@@ -53,6 +64,12 @@ export type UpgradeOption = {
 };
 
 export type Enemy = {
+  rank?: Rank;
+  wildReady?: number;
+  motion?: Motion;
+  recoil?: { x: number; y: number; left: number };
+  enteredMist?: boolean;
+  inMist?: boolean;
   id: number;
   kind: "wolf" | "spider" | "corpse" | "wraith" | "demon";
   x: number;
@@ -76,7 +93,7 @@ export type Enemy = {
   phase: number;
 };
 
-type Death = Pick<Enemy, "kind" | "x" | "y" | "radius" | "scale" | "heading" | "hitX" | "hitY"> & {
+type Death = Pick<Enemy, "kind" | "rank" | "x" | "y" | "radius" | "scale" | "heading" | "hitX" | "hitY" | "motion"> & {
   progress: number;
 };
 
@@ -142,6 +159,7 @@ type Soul = {
 };
 
 type Minion = {
+  remaining?: number;
   id: number;
   x: number;
   y: number;
@@ -191,6 +209,7 @@ export type RealmInfo = {
 };
 
 export type HudSnapshot = {
+  oil: ReturnType<typeof oilHud> | null;
   status: GameStatus;
   hasMoved: boolean;
   path: PathId;
@@ -214,6 +233,10 @@ export type HudSnapshot = {
 };
 
 export type GameState = {
+  landscape: ReturnType<typeof landscape>;
+  oil: OilState | null;
+  wild: WildState;
+  eliteWave: number;
   status: GameStatus;
   time: number;
   path: PathId;
@@ -234,7 +257,11 @@ export type GameState = {
     walking: boolean;
     moved: boolean;
     invuln: number;
+    hurtLeft: number;
+    airTime: number;
+    motion: Motion;
     castLeft: number;
+    nextGesture: number;
     fallLeft: number;
     walkPhase: number;
   };
@@ -332,6 +359,7 @@ function rand() {
 
 function emptyLevels(): Record<UpgradeId, number> {
   return {
+    ...oilLevels,
     giantSword: 0, gengArray: 0, swordIntent: 0,
     viperPoison: 0, spiritPattern: 0, myriadPoison: 0,
     corpseRefining: 0, soulFire: 0, ghostBanner: 0, soulCapture: 0,
@@ -374,6 +402,10 @@ export function getRealm(level: number): RealmInfo {
 
 export function createGameState(): GameState {
   const initialState: GameState = {
+    landscape: landscape(),
+    oil: null,
+    wild: createWildState(),
+    eliteWave: -1,
     status: "menu",
     time: 0,
     path: "sword",
@@ -387,7 +419,7 @@ export function createGameState(): GameState {
     player: {
       x: GAME_W / 2, y: GAME_H / 2, dirX: 0, dirY: 0, facing: 1, heading: 2,
       moved: false, invuln: 0, walking: false, walkPhase: 0,
-      castLeft: 0, fallLeft: 0,
+      castLeft: 0, nextGesture: 0, fallLeft: 0, hurtLeft: 0, airTime: 0, motion: still(2),
     },
     stick: { active: false, touchId: null, originX: 0, originY: 0, curX: 0, curY: 0, scaleY: 1 },
     enemies: [],
@@ -429,11 +461,34 @@ export function startGame(state: GameState, path: PathId = state.path) {
   state.drops.push({ id: state.nextId++, kind: "windCharm", x: state.player.x + 28, y: state.player.y + 91, life: 20 });
 }
 
-function octant(dx: number, dy: number) {
-  return (Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8;
+const oilOps: OilOps = {
+  create: makeEnemy, hurt: damagePlayer, release: setStickEnd, label: addFloat, collect: applyDrop,
+  hit: (s, e, amount, color, fixed) => damageEnemy(s, e, amount, color, true, undefined, undefined, fixed),
+};
+
+export function startOil(state: GameState, path: PathId) {
+  startGame(state, path);
+  state.oil = makeOil();
+  state.landscape = landscape(true);
+  hint(state, "两篓已过秤。收好井底的灯芯。");
 }
 
-function makeEnemy(state: GameState, kind: Enemy["kind"], x: number, y: number): Enemy {
+export function chooseOil(state: GameState, choice: "save" | "pass") {
+  takeChoice(state, choice, oilOps);
+}
+
+export function retryOil(state: GameState) {
+  if (!state.oil || state.status !== "gameover") return;
+  if (state.oil.snapshot) restorePoint(state);
+  else {
+    const setting = state.oil.hitStop;
+    startOil(state, state.path);
+    state.oil.hitStop = setting;
+  }
+}
+
+function makeEnemy(state: GameState, kind: Enemy["kind"], x: number, y: number,
+  rank: Rank = kind === "demon" ? "boss" : "common"): Enemy {
   const t = state.time;
   const scale = 1 + Math.min(0.9, t / 150);
   const base: Record<Enemy["kind"], { hp: number; speed: number; damage: number; xp: number; radius: number; scale: number }> = {
@@ -444,13 +499,16 @@ function makeEnemy(state: GameState, kind: Enemy["kind"], x: number, y: number):
     demon: { hp: 170, speed: 27, damage: 17, xp: 14, radius: 22, scale: 3.8 },
   };
   const b = base[kind];
+  const elite = rank === "elite";
+  const radius = elite ? Math.max(16, b.radius + 5) : b.radius;
+  const hp = Math.round(b.hp * scale * (elite ? 2.6 : 1));
   return {
-    id: state.nextId++, kind,
+    id: state.nextId++, kind, rank,
     x, y,
-    hp: Math.round(b.hp * scale), maxHp: Math.round(b.hp * scale),
+    hp, maxHp: hp,
     speed: b.speed * (1 + Math.min(0.35, t / 300)),
-    damage: Math.round(b.damage * (1 + Math.min(0.7, t / 180))),
-    xp: b.xp, radius: b.radius, scale: b.scale,
+    damage: Math.round(b.damage * (1 + Math.min(0.7, t / 180)) * (elite ? 1.4 : 1)),
+    xp: b.xp + (elite ? 4 : 0), radius, scale: b.scale * (radius / b.radius),
     heading: octant(state.player.x - x, state.player.y - y),
     stride: 0, attack: 0, hitX: 0, hitY: 0,
     hitFlash: 0, poisonTime: 0, poisonTick: 0, poisonDps: 0,
@@ -461,10 +519,11 @@ function makeEnemy(state: GameState, kind: Enemy["kind"], x: number, y: number):
 export function getHudSnapshot(state: GameState): HudSnapshot {
   const l = state.levels;
   const learned: HudSnapshot["learned"] = [];
-  for (const opt of UPGRADE_POOL) {
+  for (const opt of state.oil ? oilLearned(state) : UPGRADE_POOL) {
     if (l[opt.id] > 0) learned.push({ option: opt, level: l[opt.id] });
   }
   return {
+    oil: state.oil ? oilHud(state, state.oil) : null,
     status: state.status,
     hasMoved: state.player.moved,
     path: state.path,
@@ -528,12 +587,12 @@ function sampleStick(state: GameState, dt: number) {
     p.dirX = p.dirY = 0;
     return 0;
   }
-  p.heading = octant(dx, dy);
+  p.heading = octant(dx, dy, p.walking ? p.heading : undefined);
   [p.dirX, p.dirY] = DIRECTIONS[p.heading];
   // 每帧根据固定圆心与当前触点计算推量。保持推杆时无需新的触摸事件。
   const tilt = Math.min(1, (distance - STICK_DEAD_ZONE) / (STICK_TRAVEL - STICK_DEAD_ZONE));
   const speed = 108 * (1 + state.levels.windRiding * 0.12) * (state.buffs.haste > 0 ? 1.45 : 1);
-  return dt * speed * tilt;
+  return dt * speed * tilt * (state.oil ? oilSpeed(state, p.dirX, p.dirY) : 1);
 }
 
 function pickUpgrades(state: GameState): UpgradeOption[] {
@@ -563,7 +622,14 @@ function pickUpgrades(state: GameState): UpgradeOption[] {
 }
 
 export function applyUpgrade(state: GameState, id: UpgradeId) {
+  const chosen = state.upgrades.find(o => o.id === id);
+  if (state.oil && (state.status !== "levelup" || !chosen || state.levels[id])) return;
+  if (!state.oil && id in oilLevels) return;
   state.levels[id] += 1;
+  if (state.oil) {
+    if (id === "ghostBanner") state.bannerTimer = 0;
+    breathe(state);
+  }
   if (id === "corpseRefining" && state.levels.corpseRefining === 1) {
     // 领悟后第一帧凝魂，后续仍按原技能间隔召唤。
     state.minionTimer = 0;
@@ -577,7 +643,7 @@ export function applyUpgrade(state: GameState, id: UpgradeId) {
   }
   state.status = "playing";
   state.upgrades = [];
-  const name = UPGRADE_POOL.find((o) => o.id === id)?.title ?? "功法";
+  const name = chosen?.title ?? UPGRADE_POOL.find((o) => o.id === id)?.title ?? "功法";
   addFloat(state, state.player.x, state.player.y - 34, `${name}有成`, CINNABAR, 1.5);
   spawnInkParticles(state, state.player.x, state.player.y, CINNABAR, 18);
   state.flash = 0.35;
@@ -605,24 +671,37 @@ function insideBanner(state: GameState) {
 }
 
 function damageEnemy(state: GameState, e: Enemy, raw: number, color: string, showText = true,
-  dx = e.x - state.player.x, dy = e.y - state.player.y) {
+  dx = e.x - state.player.x, dy = e.y - state.player.y, fixed = false) {
   if (e.hp <= 0) return;
+  const o = state.oil, boss = o?.elite === e.id ? o.boss : null;
+  if (boss?.phase === "intro") return;
+  let factor = boss ? oilBossMultiplier(boss) : 1;
+  const mob = o?.mobs[e.id];
+  if (mob?.move === "hammer" && dx * Math.cos(mob.angle) + dy * Math.sin(mob.angle) < 0) factor = .6;
   const bannerMul = insideBanner(state) ? 1.35 + state.levels.ghostBanner * 0.15 : 1;
-  const dmg = Math.max(1, Math.round(raw * bannerMul));
+  let dmg = fixed ? raw : Math.max(1, Math.round(raw * bannerMul * factor));
+  if (boss?.demo && boss.round <= 1 && boss.phase !== "broken") dmg = Math.min(dmg, e.hp - 1);
+  if (dmg <= 0) return;
+  if (o && state.path === "corpse" && !fixed && (!o.lamp || state.time >= o.lamp.lockedUntil)) setLamp(state, e, state.time + 6);
   e.hp -= dmg;
   e.hitFlash = 0.16;
   const d = Math.hypot(dx, dy);
   e.hitX = d > 0 ? dx / d : -DIRECTIONS[e.heading][0];
   e.hitY = d > 0 ? dy / d : -DIRECTIONS[e.heading][1];
+  // 一次后坐中可多次受伤。保留每次判定和火花，不反复重置身体位置。
+  if (!e.recoil || e.recoil.left <= 0) {
+    e.recoil = { x: e.hitX, y: e.hitY, left: .16 };
+  }
   if (showText) {
     const close = Math.abs(e.x - state.player.x) < 44 && Math.abs(e.y - state.player.y) < 55;
     const tx = close ? state.player.x - 37 : e.x;
-    let ty = e.y - e.radius * 1.7 - 7;
+    let ty = e.y - (e.rank === "boss" ? 86 : e.rank === "elite" ? 69 : e.radius * 1.7 + 7);
     for (let i = state.floats.length - 1; i >= 0; i--) {
       const f = state.floats[i];
       if (f.impact && f.life > 0.25 && Math.abs(f.x - tx) < 26 && Math.abs(f.y - ty) < 20) ty = f.y - 21;
     }
-    addFloat(state, tx, Math.max(ty, e.y - e.radius - 69), `${dmg}`, color, 0.9);
+    const maxRise = e.rank === "boss" || e.rank === "elite" ? 95 : 69;
+    addFloat(state, tx, Math.max(ty, e.y - e.radius - maxRise), `${dmg}`, color, 0.9);
     state.floats[state.floats.length - 1].impact = { x: e.x, y: e.y, angle: Math.atan2(e.hitY, e.hitX), radius: e.radius };
   }
   if (e.hp <= 0) killEnemy(state, e);
@@ -644,16 +723,26 @@ function placeOrb(orbs: Orb[], orb: Orb) {
 
 function killEnemy(state: GameState, e: Enemy) {
   state.kills += 1;
+  if (state.oil) {
+    const o = state.oil;
+    giveWick(state);
+    spreadMist(state, e);
+    delete o.mobs[e.id]; delete o.marks[e.id];
+    if (e.id === o.elite) {
+      o.elite = 0; o.boss = null; o.reward = false; o.ward = 0;
+      if (e.kind === "demon") o.defeated = state.time;
+    }
+  }
   // 只保留死亡瞬间的画面数据。追击、寻敌、碰撞都不读这组残影。
   if (state.deaths.length >= MAX_DEATHS) state.deaths.shift();
   state.deaths.push({
-    kind: e.kind, x: e.x, y: e.y, radius: e.radius, scale: e.scale,
-    heading: e.heading, hitX: e.hitX, hitY: e.hitY, progress: 0,
+    kind: e.kind, rank: e.rank, x: e.x, y: e.y, radius: e.radius, scale: e.scale,
+    heading: e.heading, hitX: e.hitX, hitY: e.hitY, progress: 0, motion: e.motion,
   });
   spawnInkParticles(state, e.x, e.y, INK, 8);
   if (e.kind === "demon") {
     spawnInkParticles(state, e.x, e.y, CINNABAR, 20);
-    addFloat(state, e.x, e.y - 26, "妖王伏诛", CINNABAR, 1.6);
+    addFloat(state, e.x, e.y - 26, state.oil ? "夔影散去" : "流波夔伏诛", CINNABAR, 1.6);
   }
   const orbCount = e.kind === "demon" ? 6 : 1 + (rand() < 0.25 ? 1 : 0);
   for (let i = 0; i < orbCount; i++) {
@@ -667,7 +756,7 @@ function killEnemy(state: GameState, e: Enemy) {
   }
   const chance = e.kind === "demon" ? 1 : 0.15;
   if (rand() < chance) {
-    const pool = COMMON_DROPS.slice();
+    const pool = state.oil ? COMMON_DROPS.filter(k => k !== "foundationPill" && k !== "corePill") as DropKind[] : COMMON_DROPS.slice();
     if (state.path === "sword") pool.push("swordStone", "swordStone");
     if (state.path === "poison") pool.push("poisonSac", "poisonSac");
     if (state.path === "corpse") pool.push("soulCrystal", "soulCrystal");
@@ -679,18 +768,28 @@ function killEnemy(state: GameState, e: Enemy) {
   }
 }
 
-function damagePlayer(state: GameState, raw: number) {
+function damagePlayer(state: GameState, raw: number, cause = "你醒在矿棚里，掌心还攥着半截灯芯。") {
   const p = state.player;
   if (p.invuln > 0 || state.buffs.shield > 0) return;
+  if (state.oil?.ward) {
+    const absorbed = Math.min(raw, state.oil.ward);
+    state.oil.ward -= absorbed;
+    raw -= absorbed;
+    addFloat(state, p.x, p.y - 44, "鸣金 · 抵 " + absorbed, GOLD);
+    if (raw <= 0) return;
+  }
   const armor = state.levels.elephantArmor * 7;
   const dmg = Math.max(1, Math.round(raw * (60 / (60 + armor))));
   state.hp -= dmg;
+  if (state.oil) breathe(state);
   p.invuln = 0.55;
+  p.hurtLeft = 0.16;
   p.castLeft = 0;
   state.flash = Math.max(state.flash, 0.42);
   addFloat(state, p.x + 31, p.y - 24, `-${dmg}`, CINNABAR, 1.0);
   if (state.hp <= 0) {
     state.hp = 0;
+    if (state.oil) state.oil.death = state.oil.stage === "guard" ? "绞盘咬住一齿，没再往下滑。笼里的人还在等。" : cause;
     state.status = "gameover";
     p.fallLeft = 0.5;
     setStickEnd(state);
@@ -698,6 +797,7 @@ function damagePlayer(state: GameState, raw: number) {
 }
 
 function gainXp(state: GameState, amount: number) {
+  if (state.oil) return oilXp(state, amount);
   state.xp += amount;
   if (state.xp >= state.xpNeed) {
     state.xp -= state.xpNeed;
@@ -750,7 +850,9 @@ function updateSword(state: GameState, dt: number) {
       const e = state.enemies[j];
       if (e.hp <= 0) continue;
       const last = s.hitTimes[e.id] ?? -10;
-      if (state.time - last < hitInterval) continue;
+      // 贴着首领转身时，同一把剑在一次掠过中只计一次命中。
+      const contactInterval = state.oil && e.kind === "demon" ? 1.22 : hitInterval;
+      if (state.time - last < contactInterval) continue;
       const dx = e.x - state.player.x, dy = e.y - state.player.y;
       const d2 = dx * dx + dy * dy;
       const width = e.radius + 2.5;
@@ -785,6 +887,14 @@ function updateSword(state: GameState, dt: number) {
         const e = state.enemies[j];
         if (e.hp <= 0 || state.time - (s.hitTimes[e.id] ?? -10) < hitInterval) continue;
         if (Math.hypot(e.x - state.player.x, e.y - state.player.y) > bodyR + e.radius) continue;
+        const oil = state.oil;
+        if (oil && e.id === oil.elite && e.kind === "demon") {
+          // 铜甲未破时限制贴身补扫。撞柱后切回短间隔，避免整段破甲无法出手。
+          const broken = oil.boss?.phase === "broken";
+          if (state.time - oil.lastSweep < (broken ? 0.42 : 3.6) || (broken && oil.sweepUsed)) continue;
+          oil.lastSweep = state.time;
+          if (broken) oil.sweepUsed = true;
+        }
         swept = true;
         s.hitTimes[e.id] = state.time;
         damageEnemy(state, e, damage * 0.75, JADE);
@@ -797,17 +907,14 @@ function updateSword(state: GameState, dt: number) {
   }
 }
 
-// 同一轮命中多个目标也只起手一次，不影响伤害判定和攻击间隔。
-function beginCast(state: GameState) {
-  const p = state.player;
-  if (p.castLeft <= 0 && p.invuln <= 0.39) p.castLeft = 0.26;
-}
-
 function updatePoison(state: GameState, dt: number) {
   const l = state.levels;
   const radius = getPoisonRadius(state);
   const interval = 0.95 / (1 + l.dayan * 0.16);
-  const pulseDamage = (2.2 + l.myriadPoison * 1.6) * (state.buffs.poisonBurst > 0 ? 1.8 : 1);
+  if (state.oil) {
+    for (const enemy of state.enemies) if (enemy.hp > 0) poisonEntry(state, enemy, oilOps);
+  }
+  const pulseDamage = ((state.oil ? 4 : 2.2) + l.myriadPoison * 1.6) * (state.buffs.poisonBurst > 0 ? 1.8 : 1);
   state.poisonTimer -= dt;
   if (state.poisonTimer <= 0) {
     state.poisonTimer = interval;
@@ -867,7 +974,8 @@ function updateCorpse(state: GameState, dt: number) {
       s.vx += ((dx / d) * 185 - s.vx) * Math.min(1, dt * 6);
       s.vy += ((dy / d) * 185 - s.vy) * Math.min(1, dt * 6);
       if (d < target.radius + 8) {
-          damageEnemy(state, target, s.damage, SOUL, true, s.vx, s.vy);
+        const power = state.oil && target.kind === "demon" ? s.damage + 3 : s.damage;
+        damageEnemy(state, target, power, SOUL, true, s.vx, s.vy);
         spawnInkParticles(state, s.x, s.y, SOUL, 4);
         state.souls.splice(i, 1);
         continue;
@@ -893,8 +1001,8 @@ function updateCorpse(state: GameState, dt: number) {
         phase: rand() * 6,
       });
       if (!state.floats.some((f) => f.text === "炼尸之法有成")) {
-          addFloat(state, state.player.x, state.player.y - 30, "炼尸", SOUL, 0.9);
-        }
+        addFloat(state, state.player.x, state.player.y - 30, "炼尸", SOUL, 0.9);
+      }
     }
   }
   for (let i = state.minions.length - 1; i >= 0; i--) {
@@ -906,9 +1014,10 @@ function updateCorpse(state: GameState, dt: number) {
     }
     m.attackCd -= dt;
     m.strike = Math.max(0, m.strike - dt);
-    const target = nearestEnemy(state, m.x, m.y, 320);
-    const dx = (target ?? state.player).x - m.x;
-    const dy = (target ?? state.player).y - m.y;
+    const lamp = state.oil?.lamp;
+    const target = lamp ? nearestEnemy(state, lamp.x, lamp.y, 96) : nearestEnemy(state, m.x, m.y, 320);
+    const dx = (target ?? lamp ?? state.player).x - m.x;
+    const dy = (target ?? lamp ?? state.player).y - m.y;
     const d = Math.hypot(dx, dy);
     const reach = target ? target.radius + 10 : 40;
     if (m.strike <= 0 && Math.abs(dx) > 2) m.facing = Math.sign(dx);
@@ -918,9 +1027,11 @@ function updateCorpse(state: GameState, dt: number) {
       m.x += (dx / d) * step;
       m.y += (dy / d) * step;
     } else if (target && m.attackCd <= 0 && m.life > 0.62) {
-      m.attackCd = 0.65;
+      // 流波夔的重甲让常驻刀鬼必须先收刀，守灯的两记短斩仍按原节奏。
+      m.attackCd = state.oil && target.kind === "demon" && m.remaining === undefined ? 1.55 : 0.65;
       m.strike = 0.24;
       damageEnemy(state, target, m.damage, SOUL, true, dx, dy);
+      if (m.remaining !== undefined && --m.remaining === 0) m.life = .35;
     }
   }
 
@@ -993,6 +1104,7 @@ function applyDrop(state: GameState, d: Drop) {
 
 function removeEnemy(state: GameState, index: number) {
   const id = state.enemies[index].id;
+  clearWild(state, id);
   for (const sword of state.swords) delete sword.hitTimes[id];
   state.enemies.splice(index, 1);
 }
@@ -1007,6 +1119,8 @@ function pruneEnemies(state: GameState, cameraX: number, cameraY: number) {
     } else if ((e.x - player.x) ** 2 + (e.y - player.y) ** 2 > limit) {
       if (e.kind === "demon") {
         // 妖王绕回屏幕侧边，保留血量、索敌 ID 和身上的状态。
+        clearWild(state, e.id);
+        e.attack = 0;
         e.x = cameraX + (e.x < player.x ? -32 : GAME_W + 32);
         e.y = cameraY + HUD_BOTTOM + 60;
       } else {
@@ -1026,6 +1140,9 @@ function pruneEnemies(state: GameState, cameraX: number, cameraY: number) {
   }
 }
 
+// 每类妖兽一个完整步态周期经过的逻辑距离，不改变速度或碰撞判定。
+const STRIDE_LENGTH = { wolf: 22, spider: 16, corpse: 19, wraith: 36, demon: 32 };
+
 function updateFoe(state: GameState, e: Enemy, dt: number) {
   if (e.hp <= 0) return;
   if (e.hitFlash > 0) {
@@ -1036,6 +1153,7 @@ function updateFoe(state: GameState, e: Enemy, dt: number) {
     dt -= blocked;
     if (dt <= 0) return;
   }
+  if (wildBusy(state, e)) return;
   const dx = state.player.x - e.x;
   const dy = state.player.y - e.y;
   const d = Math.hypot(dx, dy);
@@ -1054,38 +1172,47 @@ function updateFoe(state: GameState, e: Enemy, dt: number) {
     if (e.attack >= 1) e.attack = 0;
     return;
   }
-  // 追击方向映射到单位向量，转向边界保留约三度余量，减少相邻两帧反复换面。
+  // 追击保留转向余量，起手则按目标实际方向锁定。
   const drift = Math.sin(state.time * 2 + e.phase) * Math.min(e.speed * 0.24, 8);
   const vx = dx * e.speed - dy * drift;
   const vy = dy * e.speed + dx * drift;
-  const prevDir = DIRECTIONS[e.heading];
-  if (vx * prevDir[0] + vy * prevDir[1] < Math.hypot(vx, vy) * 0.9) e.heading = octant(vx, vy);
+  e.heading = octant(vx, vy, e.heading);
   const [ux, uy] = DIRECTIONS[e.heading];
   const step = e.speed * dt;
   e.x += ux * step;
   e.y += uy * step;
-  e.stride = (e.stride + step / (2.5 * e.radius)) % 1;
+  e.stride = (e.stride + step / STRIDE_LENGTH[e.kind]) % 1;
 }
 
 export function updateGame(state: GameState, dtMs: number) {
-  const dt = Math.min(dtMs, 50) / 1000;
-  if (state.status !== "playing") return;
+  let dt = Math.min(dtMs, 50) / 1000;
+  if (state.status !== "playing" || !(dt > 0)) return;
+  if (state.oil?.freeze) {
+    const stop = Math.min(dt, state.oil.freeze);
+    state.oil.freeze -= stop;
+    dt -= stop;
+    if (dt <= 0) return;
+  }
   state.time += dt;
-  const l = state.levels;
   const p = state.player;
-
   const step = sampleStick(state, dt);
   p.walking = step > 0;
+  p.airTime = p.walking ? p.airTime + dt : 0;
   if (step > 0) {
     p.moved = true;
     if (p.dirX) p.facing = Math.sign(p.dirX);
     p.x += p.dirX * step;
     p.y += p.dirY * step;
-    p.walkPhase = (p.walkPhase + step * (2 * Math.PI / 50)) % (2 * Math.PI);
+    if (state.oil) confine(state);
+    p.walkPhase = (p.walkPhase + (dt * .52 + step / 170) * 2 * Math.PI) % (2 * Math.PI);
   }
   const cameraX = p.x - GAME_W / 2;
   const cameraY = p.y - GAME_H / 2;
   if (p.invuln > 0) p.invuln -= dt;
+  if (p.hurtLeft > 0) p.hurtLeft = Math.max(0, p.hurtLeft - dt);
+  for (const e of state.enemies) {
+    if (e.recoil && e.recoil.left > 0) e.recoil.left = Math.max(0, e.recoil.left - dt);
+  }
   if (p.castLeft > 0) p.castLeft = Math.max(0, p.castLeft - dt);
   if (state.buffs.shield > 0) state.buffs.shield -= dt;
   if (state.buffs.haste > 0) {
@@ -1097,7 +1224,15 @@ export function updateGame(state: GameState, dtMs: number) {
   if (state.buffs.soulBurst > 0) state.buffs.soulBurst -= dt;
   if (state.bannerFlashLife > 0) state.bannerFlashLife -= dt;
 
-  // 刷怪与妖王
+  if (state.oil) {
+    oilTurn(state, dt, oilOps);
+  } else updateEndlessSpawns(state, dt, cameraX, cameraY);
+  if (state.hp > 0) updateCombat(state, dt, cameraX, cameraY);
+  updateLandscape(state);
+  updateMotion(state, dt);
+}
+
+function updateEndlessSpawns(state: GameState, dt: number, cameraX: number, cameraY: number) {
   state.spawnTimer -= dt;
   if (state.spawnTimer <= 0) {
     state.spawnTimer = Math.max(0.42, 1.35 - state.time / 190);
@@ -1111,8 +1246,18 @@ export function updateGame(state: GameState, dtMs: number) {
       y = cameraY + HUD_BOTTOM + rand() * (GAME_H - HUD_BOTTOM);
     }
     const r = rand();
-    const kind: Enemy["kind"] = r < 0.34 ? "wolf" : r < 0.62 ? "spider" : r < 0.82 ? "corpse" : "wraith";
-    state.enemies.push(makeEnemy(state, kind, x, y));
+    // 12 秒起每隔 16 秒把下一只普通怪替换成精英，不额外增加刷怪密度。
+    const wave = Math.floor((state.time - 12) / 16);
+    if (wave > state.eliteWave) {
+      state.eliteWave = wave;
+      const kind = ELITE_CYCLE[wave % ELITE_CYCLE.length];
+      state.enemies.push(makeEnemy(state, kind, x, y, "elite"));
+      state.bannerFlash = "精英 · " + BEASTS[beastIndex(kind, "elite")].name;
+      state.bannerFlashLife = 1.55;
+    } else {
+      const kind = r < 0.34 ? "wolf" : r < 0.62 ? "spider" : r < 0.82 ? "corpse" : "wraith";
+      state.enemies.push(makeEnemy(state, kind, x, y));
+    }
     if (state.time > 35 && rand() < 0.22) {
       state.enemies.push(makeEnemy(state, "wolf", x + (rand() - 0.5) * 30, y + (rand() - 0.5) * 30));
     }
@@ -1121,7 +1266,7 @@ export function updateGame(state: GameState, dtMs: number) {
   if (state.bossTimer <= 0) {
     state.bossTimer = 48;
     state.enemies.push(makeEnemy(state, "demon", cameraX + (rand() < 0.5 ? -32 : GAME_W + 32), cameraY + HUD_BOTTOM + 60));
-    state.bannerFlash = "妖王现世";
+    state.bannerFlash = "首领 · 流波夔";
     state.bannerFlashLife = 1.8;
   }
   state.dropTimer -= dt;
@@ -1136,16 +1281,25 @@ export function updateGame(state: GameState, dtMs: number) {
     });
   }
 
+}
+
+function updateCombat(state: GameState, dt: number, cameraX: number, cameraY: number) {
+  const p = state.player, l = state.levels;
   for (let i = state.deaths.length - 1; i >= 0; i--) {
     const death = state.deaths[i];
     death.progress += dt / (death.kind === "demon" ? 0.68 : 0.46);
     if (death.progress >= 1) state.deaths.splice(i, 1);
   }
-  for (let i = 0; i < state.enemies.length; i++) {
-    updateFoe(state, state.enemies[i], dt);
+  if (!state.oil) {
+    updateWild(state, dt, damagePlayer);
     if (state.hp <= 0) return;
+    for (let i = 0; i < state.enemies.length; i++) {
+      updateFoe(state, state.enemies[i], dt);
+      if (state.hp <= 0) return;
+    }
   }
 
+  if (state.oil && !state.oil.defeated) updateOilSkill(state, oilOps);
   if (state.path === "sword") updateSword(state, dt);
   else if (state.path === "poison") updatePoison(state, dt);
   else updateCorpse(state, dt);
@@ -1208,6 +1362,7 @@ export function updateGame(state: GameState, dtMs: number) {
     if (f.life <= 0) state.floats.splice(i, 1);
   }
   if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.8);
+  if (state.oil) finishOilFrame(state, dt, oilOps);
 }
 
 // ============================== 水墨绘制 ==============================
@@ -1291,15 +1446,16 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, art?: 
   const cameraY = p.y - GAME_H / 2;
   ctx.save();
   drawTerrain(ctx, cameraX, cameraY, state, art);
-  drawLeaves(ctx, state.time);
 
   // 只对世界层应用镜头变换。输入、横幅和受击闪光始终在屏幕空间。
   ctx.save();
   ctx.translate(-cameraX, -cameraY);
+  if (state.oil) drawMine(ctx, state, false);
   if (state.path === "poison") drawPoisonAura(ctx, state, art);
   for (const b of state.banners) {
     if (inView(p, b.x, b.y, b.radius + 8)) drawBanner(ctx, b, state.time);
   }
+  if (!state.oil) drawWild(ctx, state);
   if (state.path === "sword") drawSwordOrbit(ctx, state, art?.blade);
   drawDeaths(ctx, state, art);
   drawLoot(ctx, state, GAME_W / 2, GAME_H / 2, art?.treasure);
@@ -1308,6 +1464,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, art?: 
     const e = state.enemies[i];
     if (inView(p, e.x, e.y, e.radius * 2 + 18)) drawFoe(ctx, state, e, art);
   }
+  if (!state.oil) drawThunderRim(ctx, state);
 
   for (let i = 0; i < state.souls.length; i++) {
     const soul = state.souls[i];
@@ -1319,6 +1476,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, art?: 
   }
 
   drawCultivator(ctx, state, PATH_INFO[state.path].color, art);
+  if (state.oil) drawMine(ctx, state, true);
 
   for (let i = 0; i < state.particles.length; i++) {
     const q = state.particles[i];
@@ -1367,18 +1525,38 @@ export function drawGame(ctx: CanvasRenderingContext2D, state: GameState, art?: 
   ctx.restore();
   drawJoystick(ctx, state);
 
-  if (state.bannerFlashLife > 0 && state.bannerFlash && state.status === "playing") {
+  const warning = state.oil ? "" : wildHint(state);
+  const banner = warning || (state.bannerFlashLife > 0 ? state.bannerFlash : "");
+  if (banner && state.status === "playing") {
     ctx.save();
-    ctx.globalAlpha = clamp(state.bannerFlashLife * 1.6, 0, 0.96);
-    ctx.fillStyle = "#123b3b";
-    const width = 36 + state.bannerFlash.length * 15;
-    const top = HUD_BOTTOM + 10;
-    ctx.fillRect((GAME_W - width) / 2, top, width, 29);
-    ctx.fillStyle = "#edc071";
-    ctx.fillRect((GAME_W - width) / 2, top, 3, 29);
-    ctx.font = "bold 14px 'KaiTi','STKaiti',serif";
+    ctx.globalAlpha = warning ? .96 : clamp(state.bannerFlashLife * 1.6, 0, 0.96);
+    const width = 57 + banner.length * 15;
+    const x = (GAME_W - width) / 2, right = x + width;
+    // 攻击提示随起手方向上下避让。收锋处只用短线，避免挡住下方的怪物。
+    const top = warning && state.wild.cast && state.wild.cast.angle > 0 ? GAME_H - 202 : HUD_BOTTOM + 10;
+    ctx.fillStyle = warning ? "#fff0d8" : "#fff7e9";
+    ctx.beginPath();
+    ctx.moveTo(x, top + 4);
+    ctx.quadraticCurveTo(x + width * .42, top, right - 12, top + 3);
+    ctx.lineTo(right, top + 1);
+    ctx.lineTo(right - 8, top + 11);
+    ctx.lineTo(right - 3, top + 10);
+    ctx.lineTo(right - 9, top + 26);
+    ctx.quadraticCurveTo(right - width * .4, top + 30, x + 2, top + 28);
+    ctx.lineTo(x + 9, top + 19);
+    ctx.lineTo(x, top + 20);
+    ctx.lineTo(x + 6, top + 10);
+    ctx.fill();
+    ctx.strokeStyle = warning ? "#ad5338" : "#947248";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.fillStyle = warning ? "#a22f1c" : "#916938";
+    ctx.fillRect(x + 15, top + 14, 3, 3);
+    ctx.fillRect(right - 18, top + 14, 3, 3);
+    ctx.fillStyle = warning ? "#81281d" : "#213d36";
+    ctx.font = "bold 14px 'MojuanScript','KaiTi','STKaiti',serif";
     ctx.textAlign = "center";
-    ctx.fillText(state.bannerFlash, GAME_W / 2, top + 20);
+    ctx.fillText(banner, GAME_W / 2, top + 20);
     ctx.restore();
   }
   if (state.flash > 0) {

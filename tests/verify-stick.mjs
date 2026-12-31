@@ -672,8 +672,10 @@ test('full orb pool retains rewards and keeps the demon relic anchored at the ki
 // Observe coordinates where they reach Canvas, after all parent transforms.
 // Colors and actual rasterization are intentionally outside this unit test.
 
-const meadow = {width: 1254, height: 1254}
-const scenery = {width: 828, height: 828}
+const meadow = {width: 1536, height: 1536}
+const scenery = {width: 2016, height: 2016}
+const CELL = 336
+const objectId = ({meta}) => Math.floor(meta.sy / CELL) * 6 + Math.floor(meta.sx / CELL)
 
 function render(s, withArt = true) {
   const marks = []
@@ -729,6 +731,15 @@ function render(s, withArt = true) {
       assert.ok(tag, 'unexpected image')
       for(const value of [a,b,c,d,x,y,w,h]) assert.ok(Number.isFinite(value))
       assert.ok(sx >= 0 && sy >= 0 && sw > 0 && sh > 0 && sx + sw <= image.width && sy + sh <= image.height)
+      if (image === meadow) {
+        assert.ok(sx === 0 && sy === 0 && sw === 1536 && sh === 1536, 'paper must use the whole tile')
+        assert.ok(Math.abs(w * a) === 1056 && Math.abs(h * d) === 1056 && this.globalAlpha === 1)
+      } else if (image === scenery) {
+        assert.ok(sx + sw <= (Math.floor(sx / CELL) + 1) * CELL, 'scenery overran atlas column')
+        assert.ok(sy + sh <= (Math.floor(sy / CELL) + 1) * CELL, 'scenery overran atlas row')
+        assert.ok(a > 0 && d > 0 && b === 0 && c === 0 && w > 0 && h > 0, 'rotated or mirrored scenery')
+        assert.ok(w * a < GAME_W && h * d < GAME_H, 'single scenery sprite spans the field')
+      }
       mark(tag, x + w / 2, y + h / 2, {
         sx, sy, sw, sh, w: Math.abs(w * a), h: Math.abs(h * d),
         flipX: Math.sign(a), flipY: Math.sign(d), alpha: this.globalAlpha
@@ -851,6 +862,128 @@ test('drawGame centers the animated player in all 8 headings before and after re
   }
 })
 
+// The signature peak is on the north side of the starting area. It scrolls out of view.
+function peak(view, place) {
+  const mountain = view.all('object').find(o => objectId(o) === 9 + place && o.y < CY)
+  assert.ok(mountain, 'missing starting peak for landscape ' + place)
+  return mountain
+}
+
+// Compare the same source crop and size after moving the camera. Opacity can change
+// when the player or a monster crosses a landmark.
+function checkScroll(before, after, dx, dy) {
+  const visible = after.all('object')
+  let matched = 0
+  for (const obj of before.all('object')) {
+    const x = obj.x - dx, y = obj.y - dy
+    if (x < 0 || x > GAME_W || y < 0 || y > GAME_H) continue
+    const hit = visible.find(o => objectId(o) === objectId(obj) && Math.hypot(o.x - x, o.y - y) < 1e-6)
+    assert.ok(hit, 'scenery ' + objectId(obj) + ' did not move to ' + x + ', ' + y)
+    for (const key of ['sx','sy','sw','sh','w','h']) close(hit.meta[key], obj.meta[key])
+    matched++
+  }
+  return matched
+}
+
+test('five distinct landscapes share one paper ground and independent upright world objects', () => {
+  const s = setup()
+  const layouts = new Set()
+  const paper = render(s).all('ground')
+  for (let current = 0; current < 5; current++) {
+    s.landscape = {current, previous: current, since: 0}
+    const start = render(s)
+    assert.deepEqual(start.all('ground'), paper)
+    assert.ok(peak(start, current).meta.alpha > 0)
+    const ids = start.all('object').map(objectId)
+    layouts.add(ids.join(','))
+    for (const group of [0,1,2]) assert.ok(ids.some(id => Math.floor(id / 9) === group), 'missing scenery group ' + group)
+    for (const [dx, dy] of [[0,0], [120,0], [240,0], [7000,-9888], [-8732,6134], [-1200,-2100], [4300,4100]]) {
+      s.player.x = CX + dx
+      s.player.y = CY + dy
+      const view = render(s)
+      view.at('walker', CX, CY)
+      if (!dy && dx) assert.ok(checkScroll(start, view, dx, dy) > 0)
+      s.player.x += 37.625
+      s.player.y -= 49.875
+      const shifted = render(s)
+      assert.ok(checkScroll(view, shifted, 37.625, -49.875) > 0)
+      assert.ok(checkScroll(shifted, view, -37.625, 49.875) > 0)
+    }
+    s.player.x = CX
+    s.player.y = CY
+    assert.deepEqual(render(s).all('object'), start.all('object'))
+  }
+  assert.equal(layouts.size, 5)
+})
+
+test('an approaching monster clears the inscription without affecting the landscape or the timer', () => {
+  const s = setup()
+  s.time = 2
+  const initial = render(s)
+  const label = initial.all('text:玉')[0]
+  assert.ok(label)
+  const e = addEnemy(s, 'wolf', label.x - CX, label.y - CY)
+  const fight = render(s)
+  assert.equal(fight.all('text:玉').length, 0)
+  assert.deepEqual(fight.all('ground'), initial.all('ground'))
+  assert.ok(checkScroll(initial, fight, 0, 0) > 0)
+  e.x = 260
+  render(s).at('text:玉', label.x, label.y)
+  s.time = 6
+  assert.equal(render(s).all('text:玉').length, 0)
+})
+
+test('web and host navigation never stretch or shift the map', () => {
+  const s = setup()
+  for (const fieldTop of [52, 64, 132, 162]) {
+    for (const y of [-6200, 0, 6200]) {
+      s.player.y = CY + y
+      const initial = render(s)
+      const adjusted = render(s, {meadow, scenery, fieldTop})
+      assert.deepEqual(adjusted.all('ground'), initial.all('ground'))
+      assert.ok(checkScroll(initial, adjusted, 0, 0) > 0)
+    }
+  }
+})
+
+test('endless landscapes follow the clock, freeze during transitions and yield to a live boss', () => {
+  const s = setup()
+  assert.deepEqual(s.landscape, {current:0, previous:0, since:0})
+  for (const [at, id] of [[20,1], [36,2], [52,3]]) {
+    s.time = at - .025
+    frame(s)
+    assert.equal(s.landscape.current, id - 1)
+    frame(s)
+    assert.equal(s.landscape.previous, id - 1)
+    assert.equal(s.landscape.current, id)
+    close(s.landscape.since, s.time)
+    hold(s, 12)
+    const blend = render(s)
+    assert.ok(peak(blend, id - 1).meta.alpha > 0)
+    const upcoming = peak(blend, id)
+    assert.ok(upcoming.meta.alpha > 0 && upcoming.meta.alpha < 1)
+    s.status = 'paused'
+    hold(s, 90)
+    assert.deepEqual(render(s).all('object'), blend.all('object'))
+    s.status = 'playing'
+    hold(s, 180)
+    const settled = render(s)
+    assert.ok(peak(settled, id).meta.alpha > upcoming.meta.alpha)
+    assert.deepEqual(settled.all('ground'), blend.all('ground'))
+  }
+  s.bossTimer = 0
+  frame(s)
+  assert.ok(s.enemies.some(e => e.rank === 'boss'))
+  assert.equal(s.landscape.current, 4)
+  hold(s, 180)
+  assert.ok(peak(render(s), 4).meta.alpha > 0)
+  s.enemies = []
+  frame(s)
+  assert.equal(s.landscape.current, 3)
+  startGame(s, 'poison')
+  assert.deepEqual(s.landscape, {current:0, previous:0, since:0})
+})
+
 // Each picture is recorded in screen coordinates. Evaluate both the visible
 // rectangles and the orientation of the source border on every shared edge.
 function groundTiles(view) {
@@ -860,17 +993,17 @@ function groundTiles(view) {
   }))
 }
 
-test('mirrored meadow covers the whole viewport at positive and negative tile seams', () => {
+test('mirrored paper covers the whole viewport at positive and negative tile seams', () => {
   const s = setup()
-  const side = render(s).all('ground')[0].meta.w
+  const {w, h} = render(s).all('ground')[0].meta
   const axes = new Set()
   let joinsX = 0, joinsY = 0
   for (const ix of [-7, -1, 0, 1, 5]) {
     for (const iy of [-8, -1, 0, 1, 6]) {
       for (const d of [-0.75, -0.251, -0.1, 0, 0.125, 0.5, 0.75, 25.4, 480.5]) {
-        // The meadow origin in the current world lies at (-186, 40).
-        s.player.x = CX + ix * side - 186 + d
-        s.player.y = CY + iy * side + 40 + d
+        // The paper origin in the current world lies at (-186, 40).
+        s.player.x = CX + ix * w - 186 + d
+        s.player.y = CY + iy * h + 40 + d
         const tiles = groundTiles(render(s))
         assert.ok(tiles.length >= 1 && tiles.length <= 4)
         let area = 0
@@ -914,7 +1047,7 @@ function groundUV(view, x, y) {
   ]
 }
 
-test('meadow and scenery scroll opposite to the exact player step in all octants', () => {
+test('paper and landmarks scroll opposite to the exact player step in all octants', () => {
   let matched = 0
   for (const [x, y] of [[0, 0], [-366.125, -320.125], [-2562.125, -2536.375], [3527.25, 2121.625]]) {
     for (const [dx, dy] of octants) {
@@ -937,13 +1070,7 @@ test('meadow and scenery scroll opposite to the exact player step in all octants
           // can differ from exact displacement by at most half a pixel.
           for (let k = 0; k < 2; k++) assert.ok(Math.abs(oldUV[k] - newUV[k]) <= 0.500001)
         }
-        for (const obj of previous.all('object')) {
-          const ox = obj.x - mx, oy = obj.y - my
-          if (ox < 0 || ox > GAME_W || oy < 0 || oy > GAME_H) continue
-          const other = current.at('object', ox, oy)
-          for (const key of ['sx', 'sy', 'sw', 'sh', 'w', 'h']) close(other.meta[key], obj.meta[key])
-          matched++
-        }
+        matched += checkScroll(previous, current, mx, my)
         previous = current
       }
     }
@@ -997,7 +1124,7 @@ function textureProbe() {
       assert.ok(sx+sw<=image.width && sy+sh<=image.height,'source outside texture')
       const cx=this.tx+(x+w/2)*this.sx
       const cy=this.ty+(y+h/2)*this.sy
-      draws.push({image,sx,sy,sw,sh,cx,cy,flip:this.sx<0})
+      draws.push({image,sx,sy,sw,sh,cx,cy,flip:this.sx<0,alpha:this.globalAlpha})
     }
   }
   function decode(image,width,height,mockTag){
@@ -1016,6 +1143,67 @@ function textureProbe() {
   return {images,draws,ctx,textures,decode,closeTextures,get paint(){return current}}
 }
 const rows=[2,1,0,1,2,3,4,3]
+
+test('flight and attack blend once per update, retain the root and never advance on repaint',()=>{
+  const q=textureProbe()
+  const {ctx,draws,images,textures,decode}=q
+  decode(images[3],1920,2032,'beasts')
+  textures.select('poison')
+  decode(images[4],1280,800,'poison')
+  ctx.globalAlpha=.8
+  const s=setup('poison')
+  s.poisonTimer=Infinity
+  const p=s.player
+  const e=addEnemy(s,'demon',-17,0,{heading:0})
+  const paint=()=>{
+    draws.length=0
+    q.paint.walker(ctx,s.path,p.heading,p.motion.frame,CX,CY,80,p.motion)
+    q.paint.beast(ctx,e.kind,e.heading,e.motion.frame,e.x,e.y,80,e.motion)
+    assert.equal(ctx.globalAlpha,.8)
+    return draws.slice()
+  }
+  motion(s,0,-40)
+  frame(s)
+  const poses=paint()
+  assert.equal(poses.length,7)
+  assert.equal(poses[0].alpha,.8)
+  assert.equal(poses[0].sh,160)
+  assert.ok(poses.slice(1,5).every(c=>c.sh<100 && c.sy%160>=32))
+  assert.ok(poses[1].alpha<poses[2].alpha && poses[2].alpha<poses[3].alpha)
+  assert.ok(poses.slice(1).every(c=>c.alpha>0 && c.alpha<.8))
+  assert.deepEqual(paint(),poses)
+  for(let i=0;i<12;i++)frame(s)
+  assert.equal(p.motion.frame,2)
+  const extended=paint()
+  // The north-facing poison robe extends 24 source pixels to the side.
+  // The crown stays anchored at screen center throughout the transition.
+  close(extended.find(c=>c.image===images[4] && c.sx===320).cx+24*80/160,CX)
+  assert.equal(extended.length,6)
+  s.status='paused'
+  frame(s)
+  assert.deepEqual(paint(),extended)
+  s.status='playing'
+  for(let i=0;i<5;i++)frame(s)
+  assert.equal(paint().length,2)
+  q.closeTextures()
+})
+
+test('a flurry keeps enemy wind-up and hit timing while one recoil and cast play',()=>{
+  const s=setup('poison')
+  const e=addEnemy(s,'demon',-18,0,{heading:0,hp:999,maxHp:999})
+  const poses=[]
+  for(let i=0;i<8;i++){
+    s.poisonTimer=0
+    frame(s)
+    poses.push(e.motion.frame)
+  }
+  assert.ok(poses.every(f=>f===2))
+  assert.ok(s.player.castLeft>0 && s.player.castLeft<.16)
+  close(e.recoil.left,.16-7/60)
+  close(e.hitFlash,.16)
+  assert.equal(e.hp,999-8*2)
+  assert.deepEqual(s.floats.filter(f=>f.impact).map(f=>f.text),Array(8).fill('2'))
+})
 
 test('192 action atlas poses use the correct rows and west-facing mirrors, with cancellation when changing schools',()=>{
   const q=textureProbe()
@@ -1062,34 +1250,36 @@ test('192 action atlas poses use the correct rows and west-facing mirrors, with 
   q.closeTextures()
 })
 
-test('320 enemy action selections use correct species, mirrored headings and dissolving death strips',()=>{
+test('576 beast poses use the correct rank, species, mirrored headings and dissolving death strips',()=>{
   const q=textureProbe()
   const {images,draws,ctx,decode}=q
   const sheet=images[3]
-  decode(sheet,1920,1280,'bestiary')
+  decode(sheet,1920,2032,'bestiary')
   const cells=new Set()
-  for(const [id,kind] of kinds.entries()){
+  for(const [id,kind] of [...kinds.slice(0,4),...kinds].entries()){
+    const rank=id<4?'common':id<8?'elite':'boss'
+    const [side,cols,top]=id<4?[96,20,0]:id<8?[128,15,576]:[144,10,1600]
     for(let heading=0;heading<8;heading++){
       for(let pose=0;pose<8;pose++){
         const cursor=draws.length
-        assert.equal(q.paint.beast(ctx,kind,heading,pose,112,410,40),true)
+        assert.equal(q.paint.beast(ctx,kind,heading,pose,112,410,40,undefined,rank),true)
         const parts=draws.slice(cursor)
         assert.equal(parts.length,pose===6?6:pose===7?3:1)
         const offsets=new Set()
         for(const a of parts){
           assert.equal(a.image,sheet)
-          assert.equal(a.sw,128)
-          const cell=id*30+rows[heading]*6+Math.min(5,pose), x=(cell%15)*128
-          const y=Math.floor(cell/15)*128
+          assert.equal(a.sw,side)
+          const cell=id%4*30+rows[heading]*6+Math.min(5,pose), x=(cell%cols)*side
+          const y=top+Math.floor(cell/cols)*side
           assert.equal(a.sx,x)
-          assert.ok(a.sy>=y && a.sy+a.sh<=y+128)
+          assert.ok(a.sy>=y && a.sy+a.sh<=y+side)
           assert.equal(a.flip,[3,4,5].includes(heading))
           if(pose<6){
             close(a.cx,112);close(a.cy,410)
-            assert.equal(a.sh,128)
+            assert.equal(a.sh,side)
             cells.add(a.sx+':'+a.sy)
           }else{
-            assert.ok(a.sh<128/6)
+            assert.ok(a.sh<side/6)
             assert.ok(Math.abs(a.cy-410)<36)
             offsets.add(a.cx)
           }
@@ -1098,8 +1288,8 @@ test('320 enemy action selections use correct species, mirrored headings and dis
       }
     }
   }
-  assert.equal(draws.length,5*8*(6+6+3))
-  assert.equal(cells.size,150)
+  assert.equal(draws.length,9*8*(6+6+3))
+  assert.equal(cells.size,270)
   q.closeTextures()
 })
 
@@ -1614,7 +1804,7 @@ test('rendering is deterministic and does not mutate combat or advance RNG',()=>
       Math.random=()=>assert.fail('unexpected random in drawGame')
       for(const mode of [true,false,{}]){
         const view=render(s,mode)
-        for (const key of ['walker','fx:mist','fx:soul','fx:imp','lightning']) {
+        for (const key of ['ground','object','walker','fx:mist','fx:soul','fx:imp','lightning']) {
           assert.deepEqual(view.all(key),render(s,mode).all(key))
         }
       }
@@ -1919,3 +2109,36 @@ for (const path of schools) {
     assert.ok(pose()<4)
   })
 }
+
+const { flightPose } = await import('../mojuan-xiuxian/src/game/motion.ts')
+test('hover keeps the robe gathered, launch and haste extend it, cruise uses the intermediate poses', () => {
+  const cycle = (age, moving, fast) => [0,1,2,3,4].map(i => flightPose(age,i*Math.PI/2,moving,fast))
+  assert.deepEqual(cycle(0,false,false), [0,0,0,0,0])
+  assert.equal(flightPose(.1,0,true,false),1)
+  assert.equal(flightPose(.2,0,true,false),2)
+  assert.deepEqual(cycle(1,true,false), [1,1,3,3,1])
+  assert.deepEqual(cycle(1,true,true), [1,2,3,3,1])
+})
+test('haste accelerates distance-based flight and pause freezes it', () => {
+  const normal = setup(), fast = setup()
+  fast.buffs.haste = 4
+  for (const s of [normal,fast]) {
+    setStickMove(s,90,100)
+    frame(s)
+  }
+  assert.ok(fast.player.walkPhase > normal.player.walkPhase && normal.player.walkPhase > 0)
+  const before = [fast.time, fast.player.walkPhase]
+  fast.status = 'paused'
+  frame(fast)
+  assert.deepEqual([fast.time, fast.player.walkPhase], before)
+})
+test('post example uses immersive rendering and leaves launch URL to the platform', async () => {
+  const { readFileSync } = await import('node:fs')
+  const file = new URL('../mojuan-xiuxian/feed/feed-card.example.json', import.meta.url)
+  const card = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual([card.TemplateType,card.TemplateStyleType,card.CardRenderMode], [5,6,1])
+  assert.equal(card.ContentInfoList[0].PageURL,'')
+  for (const key of ['BgmConfig','CardBackgroundUrl','RecommendReasonPrefix','RecommendReasonSuffix']) {
+    assert.ok(!(key in card))
+  }
+})

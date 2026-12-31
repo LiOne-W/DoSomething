@@ -1,97 +1,50 @@
-import { useCallback, useRef, useState } from "react";
-import { View, Text, Image, Button } from "@tarojs/components";
-import { useCardTaro, useReady } from "@tarojs/taro";
-import { navigateToMiniProgram } from "@open-dy/vibecoding-sdk-opencard/interest-card/runtime/opencard";
-import "./index.css";
+import { useState } from "react"
+import { View, Text, Image, Button } from "@tarojs/components"
+import { useCardTaro } from "@tarojs/taro"
+import {
+  resolveNavigateMiniProgramEnvType,
+  type NavigateMiniProgramEnvType,
+} from "@open-dy/vibecoding-sdk-opencard/interest-card/runtime/opencard"
+import { useImmersiveSafeArea } from "../../hooks/useImmersiveSafeArea"
+import "./index.css"
 
-const HERO_IMAGE_URL =
-  "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/imagex-q75/496e1bdf00e7.jpg";
-
-type RectQuery = {
-  select(selector: string): { boundingClientRect(): unknown };
-  exec(callback: (res: unknown[]) => void): void;
-};
+const HERO = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/ea25287b5c69.webp"
+const APP_ID = "tt56a3201ec8ec186801"
 
 export default function IndexPage() {
-  const taroRef = useRef<openCardTaro>();
-  const [navState, setNavState] = useState<"idle" | "going" | "failed">("idle");
-  const [slot, setSlot] = useState({ width: 343, height: 420 });
-  const [imageFailed, setImageFailed] = useState(false);
-  const compact = slot.height < 360;
-
-  const measureSlot = useCallback(() => {
-    const taro = taroRef.current;
-    if (!taro) return;
-    try {
-      const query = taro.createSelectorQuery() as unknown as RectQuery;
-      query.select(".widget-root").boundingClientRect();
-      query.exec((res) => {
-        const rect = res?.[0] as { width?: number; height?: number } | undefined;
-        const height = rect?.height;
-        if (typeof height === "number" && height > 0) {
-          setSlot({ height, width: rect?.width || 343 });
-        }
-      });
-    } catch {
-      // 尺寸不可得时保留默认舒展布局
-    }
-  }, []);
-
-  useCardTaro((taro) => {
-    taroRef.current = taro;
-  });
-
-  useReady(() => {
-    measureSlot();
-  });
-
-  const handleStart = useCallback(async () => {
-    if (navState === "going") return;
-    const taro = taroRef.current;
-    if (!taro) {
-      setNavState("failed");
-      return;
-    }
-    setNavState("going");
-    try {
-      await navigateToMiniProgram(taro, { path: "pages/index/index" });
-      setNavState("idle");
-    } catch {
-      setNavState("failed");
-    }
-  }, [navState]);
-
-  const buttonText =
-    navState === "going" ? "启卷中…" : navState === "failed" ? "重新进入" : "择道入卷";
+  const { width, height, top, bottom, left, rightFor, ready } = useImmersiveSafeArea()
+  // 题字位于原画上方约 10%，让出抖音顶栏，再从底部裁掉多余的山石。
+  const offset = Math.max(0, top + 10 - width * 0.16)
+  const right = rightFor(height - bottom - 102, height - bottom)
+  const [loaded, setLoaded] = useState(false)
+  const [env, setEnv] = useState<NavigateMiniProgramEnvType>()
+  useCardTaro((taro) => setEnv(resolveNavigateMiniProgramEnvType(taro)))
 
   return (
-    <View className="widget-root">
-      <View
-        className="widget-body poster-body"
-        __lynx_timing_flag="__lynx_timing_actual_fmp"
-      >
-        {imageFailed ? (
-          <View className="poster-blank"><Text className="poster-title">墨卷修仙录</Text></View>
-        ) : (
-          <Image className="poster-hero" src={HERO_IMAGE_URL} mode="aspectFill"
-            style={{ height: `${Math.min(slot.height, slot.width)}px` }}
-            onError={() => setImageFailed(true)} />
-        )}
-        <View className={compact ? "poster-overlay poster-compact" : "poster-overlay"}>
-          {!compact && (
-            <View className="poster-caption">
-              <View className="poster-rule" />
-              <Text className="poster-tip">剑修  ·  毒修  ·  尸修</Text>
-              <View className="poster-rule" />
-            </View>
-          )}
-          <Button className={navState === "going" ? "poster-cta poster-busy" : "poster-cta"} hideBorder onClick={handleStart}>
+    <View className="widget-root widget-root-immersive">
+      <View className="widget-body" __lynx_timing_flag="__lynx_timing_actual_fmp">
+        {!loaded && <Text className="poster-title">墨卷修仙录</Text>}
+        <Image className="poster-hero" mode="aspectFill" src={HERO} style={{ top: `${offset}px`, height: `${Math.max(height - offset, width * 16 / 9)}px` }} onLoad={() => setLoaded(true)} />
+        <View className="poster-fog" style={{ height: `${offset + 50}px` }} />
+        <View className="poster-shade" />
+        <View className="poster-overlay" style={{
+          paddingTop: `${top + 12}px`, paddingBottom: `${bottom + 14}px`,
+          paddingLeft: `${Math.max(18, left)}px`, paddingRight: `${Math.max(18, right)}px`
+        }}>
+          <View className="poster-caption">
+            <View className="poster-rule" />
+            <Text className="poster-tip">剑修 · 毒修 · 尸修</Text>
+            <View className="poster-rule" />
+          </View>
+          <Button className="poster-cta" hideBorder hoverClass="poster-busy"
+            openType="navigateToMiniProgram" data-app-id={APP_ID} data-path="pages/index/index"
+            data-env-version={env} disabled={!ready || !env}>
             <View className="poster-key" />
-            <Text className="poster-cta-text">{buttonText}</Text>
+            <Text className="poster-cta-text">择道入卷</Text>
             <View className="poster-key" />
           </Button>
         </View>
       </View>
     </View>
-  );
+  )
 }

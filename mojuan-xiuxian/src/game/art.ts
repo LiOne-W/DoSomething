@@ -1,24 +1,27 @@
+import type { OilUpgrade } from "./oil-state"
 import type { Enemy, PathId, UpgradeId } from "./engine"
+import { ease, type Motion } from "./motion"
+import { beastIndex, type Rank } from "./bestiary"
 
-export const DECK_NIGHT = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/4708e0dbb0eb.webp"
+export const DECK_SCROLL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/c93e1df5dbb1.webp"
 export const DECK_ART: Record<PathId, string> = {
   sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/653293e1cb2e.webp",
   poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/3549d89122b8.webp",
   corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/3bb25db2a41d.webp",
 }
-/** 三位修士、五只妖兽和飞剑共用一张透明图集。 */
-export const ATLAS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/e57dcc9c15a9.webp"
-export const PANEL = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/a2f6261cf74e.webp"
-const MEADOW = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1e5169aa7b35.webp"
-const SCENERY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/0fe956faf7c8.webp"
-const BESTIARY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/1a99a0759c7b.webp"
+/** 动作载入前的五种异兽、三位修士与飞剑。 */
+export const ATLAS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/3e0816141e76.webp"
+export const BEAST_PORTRAITS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f6edb6749248.webp"
+const MEADOW = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f00c75a88298.webp"
+const SCENERY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/382058275794.webp"
+const BESTIARY = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/7632705580b6.webp"
 const MIST = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/f1b271ec213a.webp"
 const NETHER = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/5c9ebbab7dc2.webp"
 const TREASURE = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/b73b76e7141b.webp"
 export const MANUALS = "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/140843d3aaa3.webp"
 
 // 每行对应一道，依次为线装书、羊皮卷、玉简与佩玉，图案与功法对应。
-export const manualTile: Record<UpgradeId, number> = {
+export const manualTile: Record<Exclude<UpgradeId, OilUpgrade>, number> = {
   giantSword: 0, gengArray: 1, swordIntent: 2,
   viperPoison: 4, spiritPattern: 5, myriadPoison: 6,
   corpseRefining: 8, ghostBanner: 9, soulFire: 10, soulCapture: 11,
@@ -26,9 +29,9 @@ export const manualTile: Record<UpgradeId, number> = {
 }
 
 const FLIGHT = {
-  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/406eb42cae89.webp",
-  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/a6b413846a45.webp",
-  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/15a23c882d7a.webp",
+  sword: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/a84913ba9941.webp",
+  poison: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/238b60301b4d.webp",
+  corpse: "https://lf-aihub.douyinpic.com/obj/developer/card_7724357471644732169_ext/42c5a498b87d.webp",
 }
 
 export const tile = { sword: 0, poison: 1, corpse: 2, wolf: 3, spider: 4, jiangshi: 5, wraith: 6, demon: 7, blade: 8 }
@@ -36,13 +39,15 @@ type Context = CanvasRenderingContext2D
 type Node2D = { createImage?: () => HTMLImageElement }
 type Blade = (ctx: Context, x: number, y: number, length: number, angle: number) => void
 export interface PaintSet {
+  fieldTop?: number
+  missionHeight?: number
   meadow?: HTMLImageElement
   scenery?: HTMLImageElement
   treasure?: HTMLImageElement
-  walker?: (ctx: Context, path: PathId, heading: number, frame: number, x: number, y: number, size: number) => void
+  walker?: (ctx: Context, path: PathId, heading: number, frame: number, x: number, y: number, size: number, motion?: Motion, lift?: number) => void
   sprite?: (ctx: Context, index: number, x: number, y: number, size: number, flip?: boolean) => void
   blade?: Blade
-  beast?: (ctx: Context, kind: Enemy["kind"], heading: number, frame: number, x: number, y: number, size: number) => boolean
+  beast?: (ctx: Context, kind: Enemy["kind"], heading: number, frame: number, x: number, y: number, size: number, motion?: Motion, rank?: Rank) => boolean
   effect?: (ctx: Context, key: "mist" | "rug" | "soul" | "imp", phase: number, x: number, y: number,
     width: number, height: number, angle?: number, flip?: boolean) => boolean
 }
@@ -87,19 +92,92 @@ function prepareAtlas(image: HTMLImageElement): PaintSet {
 
 // 东、东南、南、西南、西、西北、北、东北。西侧三个方向共享右侧的飞行姿态。
 const ROWS = [2, 1, 0, 1, 2, 3, 4, 3]
+const HEAD_X = [13, 7, 0, -7, -13, -8, 0, 8]
+
+// summit 图集按整幅剪影裁切，飘带的宽度会带偏身体中心。以下为各姿态的
+// 头冠、肩线相对第 0 格的偏移，按原图像素记录，镜像时与画面一同反转。
+// 蓄势时保留少量俯身，受击只抵消一部分后仰，倒地不做头部配准。
+const HERO_X = {
+  sword:  [[0,1,-1,1,5,4,1], [0,4,-3,5,9,2,-3], [0,6,6,8,-1,-3,-4], [0,8,9,8,-8,-1,-5], [0,5,6,3,-4,-1,1]],
+  poison: [[0,3,13,5,4,-3,3], [0,4,19,4,9,-1,-1], [0,6,19,5,1,-8,-8], [0,6,23,4,4,-3,1], [0,8,24,5,2,0,4]],
+  corpse: [[0,1,8,2,5,4,5], [0,3,0,1,4,3,-1], [0,-1,-7,-1,-3,-4,-10], [0,3,-2,1,-3,0,-5], [0,3,6,1,-5,-1,2]],
+}
+const ACTION_Y = {
+  sword:  [[2,0,-4], [6,0,-4], [1,2,-3], [4,1,-1], [4,0,0]],
+  poison: [[2,1,-4], [3,1,-3], [2,1,-2], [4,0,-3], [5,1,0]],
+  corpse: [[6,3,1], [10,5,0], [1,2,-1], [2,2,-1], [6,2,0]],
+}
+
+type Cel<T> = (ctx: Context, kind: T, dir: number, frame: number, x: number, y: number, size: number,
+  align: boolean, hem?: boolean) => void
+
+// 两张姿态在同一世界锚点短暂交接。source-over 会让下层再乘 (1-t)，
+// 让旧姿态稍晚淡出，避免中段身体变透明。稳定帧仅一次 drawImage。
+function paintPose<T>(draw: Cel<T>, ctx: Context, kind: T, dir: number, frame: number,
+  x: number, y: number, size: number, motion?: Motion, turn?: number) {
+  if (!motion || motion.phase >= 1 || motion.frame !== frame || motion.heading !== dir) {
+    draw(ctx, kind, dir, frame, x, y, size, !!motion)
+    return
+  }
+  const t = motion.phase * .55 + ease(motion.phase) * .45
+  const alpha = ctx.globalAlpha
+  if (turn !== undefined) {
+    // 头部只绘一份。上身先换势，袖摆和发尾在下半幅交接。
+    const oldX = x + turn * t, newX = oldX - turn
+    if (t < .5) {
+      draw(ctx, kind, motion.fromHeading, motion.fromFrame, oldX, y, size, true)
+      ctx.globalAlpha = alpha * t
+      draw(ctx, kind, dir, frame, newX, y, size, true, true)
+    } else {
+      draw(ctx, kind, dir, frame, newX, y, size, true)
+      ctx.globalAlpha = alpha * (1 - t)
+      draw(ctx, kind, motion.fromHeading, motion.fromFrame, oldX, y, size, true, true)
+    }
+  } else {
+    ctx.globalAlpha = alpha * (1 - t ** 4)
+    draw(ctx, kind, motion.fromHeading, motion.fromFrame, x, y, size, true)
+    ctx.globalAlpha = alpha * t
+    draw(ctx, kind, dir, frame, x, y, size, true)
+  }
+  ctx.globalAlpha = alpha
+}
+
 function flightCycle(image: HTMLImageElement, path: PathId): PaintSet["walker"] {
   const cell = image.width / 8
-  return (ctx, current, heading, frame, x, y, size) => {
-    if (current !== path) return
+  const draw: Cel<PathId> = (ctx, current, heading, frame, x, y, size, align, hem) => {
     const flip = heading >= 3 && heading <= 5
     if (flip) {
       ctx.save()
       ctx.scale(-1, 1)
       x = -x
     }
-    ctx.drawImage(image, frame * cell, ROWS[heading] * cell, cell, cell,
-      x - size / 2, y - size / 2, size, size)
+    const row = ROWS[heading]
+    if (align && frame < 7) {
+      x -= HERO_X[current][row][frame] * size / cell
+      if (frame >= 4) y -= ACTION_Y[current][row][frame - 4] * size / cell
+    }
+    // 从肩线到腰间分段加深，避免残留衣摆在腰间出现水平切口。
+    if (hem) {
+      const alpha = ctx.globalAlpha
+      for (let i = 0; i < 3; i++) {
+        const start = 32 + i * 12
+        ctx.globalAlpha = alpha * (i + 1) * .25
+        ctx.drawImage(image, frame * cell, row * cell + start, cell, 12,
+          x - size / 2, y - size / 2 + start * size / cell, size, 12 * size / cell)
+      }
+      ctx.globalAlpha = alpha
+    }
+    const cut = hem ? 68 : 0
+    const trim = cut * size / cell
+    ctx.drawImage(image, frame * cell, row * cell + cut, cell, cell - cut,
+      x - size / 2, y - size / 2 + trim, size, size - trim)
     if (flip) ctx.restore()
+  }
+  return (ctx, current, heading, frame, x, y, size, motion, lift = 0) => {
+    if (current !== path) return
+    // 侧飞时头颈在中心前方。换向的两格共用同一条头部轨迹。
+    const turn = motion ? (HEAD_X[heading] - HEAD_X[motion.fromHeading]) * size / cell : 0
+    paintPose(draw, ctx, current, heading, frame, x, y + lift, size, motion, turn)
   }
 }
 
@@ -117,20 +195,25 @@ function texture(node: Node2D, src: string, ready: (image: HTMLImageElement) => 
   }
 }
 
-const BEAST_COLUMN = { wolf: 0, spider: 1, corpse: 2, wraith: 3, demon: 4 }
+// 与山海异兽/pack.cjs 对应。行走帧的重心已在装帧时对齐。
+const BEAST_STRATA = [
+  { side: 96, cols: 20, top: 0 },
+  { side: 128, cols: 15, top: 576 },
+  { side: 144, cols: 10, top: 1600 },
+]
 function monsterCycle(image: HTMLImageElement): PaintSet["beast"] {
-  const s = image.width / 15
-  return (ctx, kind, dir, frame, x, y, size) => {
+  const draw: Cel<number> = (ctx, species, dir, frame, x, y, size) => {
     const flip = dir >= 3 && dir <= 5
     if (flip) {
       ctx.save()
       ctx.scale(-1, 1)
       x = -x
     }
-    // 每类妖兽占两行，每朝向六格：追击两帧、蓄势、扑击、受击、倒地。
-    const index = BEAST_COLUMN[kind] * 30 + ROWS[dir] * 6 + Math.min(5, frame)
-    const u = (index % 15) * s
-    const v = Math.floor(index / 15) * s
+    // 每朝向六格，追击两帧、蓄势、出招、受击、倒地。
+    const { side: s, cols, top } = BEAST_STRATA[Math.floor(species / 4)]
+    const index = species % 4 * 30 + ROWS[dir] * 6 + Math.min(5, frame)
+    const u = index % cols * s
+    const v = top + Math.floor(index / cols) * s
     if (frame < 6) {
       ctx.drawImage(image, u, v, s, s, x - size / 2, y - size / 2, size, size)
     } else {
@@ -146,6 +229,9 @@ function monsterCycle(image: HTMLImageElement): PaintSet["beast"] {
       }
     }
     if (flip) ctx.restore()
+  }
+  return (ctx, kind, dir, frame, x, y, size, motion, rank) => {
+    paintPose(draw, ctx, beastIndex(kind, rank), dir, frame, x, y, size, motion)
     return true
   }
 }
@@ -175,7 +261,7 @@ export function loadAtlas(node: Node2D, ready: (art: PaintSet) => void) {
     ready(art)
   })
   const enemies = texture(node, BESTIARY, (img) => {
-    if (img.width !== 1920 || img.height !== 1280) return
+    if (img.width !== 1920 || img.height !== 2032) return
     art.beast = monsterCycle(img)
     ready(art)
   })

@@ -361,7 +361,7 @@ export function drawMinion(c: Brush, state: GameState, m: GameState["minions"][n
   c.restore();
   const h = 38 * 322 / 377;
   const y = bob * 1.5 - 2;
-  const lunge = hit * 3.6;
+  const lunge = Math.sin(Math.PI * (1 - hit) ** .65) * 3.6;
   if (!art?.effect?.(c, "imp", phase, lunge - 2.5, y, 38, h)) {
     // 纹理尚未到达时仍保留独立的小鬼轮廓。
     c.globalAlpha *= rise;

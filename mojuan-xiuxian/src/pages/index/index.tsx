@@ -14,21 +14,26 @@ import {
   useFrameScheduler,
   useGameVisibility,
 } from "@/lib/canvas-game"
-import { DECK_ART, PANEL, MANUALS, loadAtlas, manualTile, type PaintSet } from "@/game/art"
+import { DECK_SCROLL, MANUALS, loadAtlas, manualTile, type PaintSet } from "@/game/art"
+import { updateHeroMotion } from "@/game/motion"
 import { getPointerPoint, pointerEnded } from "@/lib/pointer"
 import { CustomNavSpace } from "@/components/custom-nav-space"
+import { measureCustomNavLayout } from "@/lib/custom-nav-layout"
 import {
   GAME_H,
   GAME_W,
   PATH_INFO,
   applyUpgrade,
+  chooseOil,
   createGameState,
   drawGame,
   getHudSnapshot,
+  retryOil,
   setStickEnd,
   setStickMove,
   setStickStart,
   startGame,
+  startOil,
   updateGame,
   type GameState,
   type HudSnapshot,
@@ -37,7 +42,13 @@ import {
   type UpgradeOption,
 } from "@/game/engine"
 
-import SchoolDeck from "./SchoolDeck"
+import { playOilSound, primeOilSound } from "@/game/oil-sound"
+import { OilDialog, OilUpgrade, sameOil, type OilCommand } from "./OilBattle"
+import { OilMenu, useOilBook } from "./OilBook"
+import { BeastLink, BeastShelf } from "./BeastBook"
+import { BattleHud } from "./BattleHud"
+import { PaperSeal, ScrollArt } from "./ScrollArt"
+import type { Mode } from "./SchoolDeck"
 
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60)
@@ -47,7 +58,7 @@ function formatTime(seconds: number) {
 
 function ManualIcon({ option, compact }: { option: UpgradeOption; compact?: boolean }) {
   const [failed, setFailed] = useState(false)
-  const cell = manualTile[option.id]
+  const cell = option.tile ?? manualTile[option.id as keyof typeof manualTile]
   return (
     <View className={compact ? "manual manual-small" : "manual"}>
       {failed ? (
@@ -70,6 +81,7 @@ export default function Index() {
   const atlasRef = useRef<ReturnType<typeof loadAtlas> | undefined>(undefined)
   const pausedByHide = useRef(false)
   const [hud, setHud] = useState<HudSnapshot>(() => getHudSnapshot(gameRef.current))
+  const { book, remember, temporary } = useOilBook(hud)
 
   const visible = useGameVisibility(true)
   const canvas = useCanvas2D({
@@ -95,9 +107,10 @@ export default function Index() {
       prev.kills === next.kills &&
       prev.seconds === next.seconds &&
       prev.shieldLeft === next.shieldLeft &&
-        prev.hasteLeft === next.hasteLeft &&
+      prev.hasteLeft === next.hasteLeft &&
       prev.bannerActive === next.bannerActive &&
-      prev.lastDrop === next.lastDrop
+      prev.lastDrop === next.lastDrop &&
+      sameOil(prev.oil, next.oil)
         ? prev
         : next,
     )
@@ -105,10 +118,17 @@ export default function Index() {
 
   useEffect(() => {
     if (!visible || !canvas.canvasReady || !canvas.canvasRef.current) return
+    // 卷首题字随导航避让。对应 app.css 的状态行与任务题签。
+    const { width, height } = canvas.canvasRectRef.current
+    const unit = GAME_H / height, rem = width * unit / 25
+    const fieldTop = measureCustomNavLayout().paddingTop * unit + 3.5 * rem
     const atlas = loadAtlas(canvas.canvasRef.current, (art) => {
+      art.fieldTop = fieldTop
+      art.missionHeight = 1.65 * rem
       artRef.current = art
       const ctx = canvas.ctxRef.current
-      if (ctx) drawGame(ctx, gameRef.current, art)
+      // 连续解码的几张图集共用下一次动画帧，暂停时才单独补画。
+      if (ctx && gameRef.current.status !== "playing") drawGame(ctx, gameRef.current, art)
     })
     atlasRef.current = atlas
     return () => {
@@ -116,7 +136,7 @@ export default function Index() {
       atlasRef.current = undefined
       artRef.current = undefined
     }
-  }, [canvas.canvasReady, canvas.canvasVersion, canvas.canvasRef, canvas.ctxRef, visible])
+  }, [canvas.canvasReady, canvas.canvasVersion, canvas.canvasRef, canvas.canvasRectRef, canvas.ctxRef, visible])
 
   const activePath = hud.status === "menu" ? undefined : hud.path
   useEffect(() => {
@@ -142,9 +162,11 @@ export default function Index() {
       previous = time
       const state = gameRef.current
       updateGame(state, dt)
+      if (state.oil) playOilSound(state)
       // 战斗已停止，只播放最后半秒的受击与倒地，再打开结算卷轴。
       if (state.status === "gameover" && state.player.fallLeft > 0) {
         state.player.fallLeft = Math.max(0, state.player.fallLeft - dt / 1000)
+        updateHeroMotion(state, dt / 1000)
         render()
         scheduleNextFrame(frame)
         return
@@ -232,14 +254,21 @@ export default function Index() {
     if (pointerEnded(e, state.stick.touchId)) setStickEnd(state)
   }, [])
 
-  const handleStart = useCallback(
-    (path: PathId) => {
-      if (gameRef.current.status !== "menu") return
-      startGame(gameRef.current, path)
-      syncHud(gameRef.current)
-    },
-    [syncHud],
-  )
+  function beginOil(state: GameState, path: PathId) {
+    primeOilSound()
+    startOil(state, path)
+    if (state.oil) state.oil.hitStop = book.hitStop
+  }
+
+  function handleStart(path: PathId, mode: Mode) {
+    const state = gameRef.current
+    if (state.status !== "menu") return
+    setStickEnd(state)
+    if (mode === "oil") beginOil(state, path)
+    else startGame(state, path)
+    remember({ mode, entered: book.entered || mode === "oil" })
+    syncHud(state)
+  }
 
   const handleReplay = useCallback(() => {
     if (gameRef.current.status !== "gameover") return
@@ -262,6 +291,7 @@ export default function Index() {
   const handleUpgrade = useCallback(
     (id: UpgradeId) => {
       if (gameRef.current.status !== "levelup") return
+      setStickEnd(gameRef.current)
       applyUpgrade(gameRef.current, id)
       syncHud(gameRef.current)
     },
@@ -272,16 +302,35 @@ export default function Index() {
   const handleMenu = useCallback(() => {
     pausedByHide.current = false
     setConfirmLeave(false)
-    gameRef.current = createGameState()
+    Object.assign(gameRef.current, createGameState())
     syncHud(gameRef.current)
   }, [syncHud])
+
+  function handleOil(command: OilCommand) {
+    const state = gameRef.current
+    if (!state.oil || state.status !== hud.status || state.status === "playing") return
+    setStickEnd(state)
+    if (command === "menu") return handleMenu()
+    if (command === "restart") beginOil(state, state.path)
+    if (command === "retry" && state.status === "gameover") {
+      primeOilSound()
+      retryOil(state)
+      state.oil.hitStop = book.hitStop
+    }
+    if (command === "resume" && state.status === "paused") return handleTogglePause()
+    if (command === "hitStop" && state.status === "paused") {
+      state.oil.hitStop = !state.oil.hitStop
+      remember({ hitStop: state.oil.hitStop })
+    }
+    if ((command === "save" || command === "pass") && state.status === "choice") chooseOil(state, command)
+    syncHud(state)
+  }
+
   const playing = hud.status === "playing"
   const menu = hud.status === "menu"
   const paused = hud.status === "paused"
   const gameover = hud.status === "gameover"
   const path = PATH_INFO[hud.path]
-  const hp = Math.max(0, Math.min(100, (hud.hp / hud.maxHp) * 100))
-  const progress = Math.min(100, (hud.xp / hud.xpNeed) * 100)
   const clock = formatTime(hud.seconds)
 
   return (
@@ -296,50 +345,26 @@ export default function Index() {
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       />
+      {!!menu && <Image className="deck-landscape" src={DECK_SCROLL} webp mode="aspectFill" />}
       <View className={playing && !canvas.canvasInitFailed ? "game-flow game-overlay-pass-through" : "game-flow"}>
         <View className="nav-void game-overlay-pass-through"><CustomNavSpace /></View>
-        {!!menu && <SchoolDeck start={handleStart} />}
+        <BeastShelf gameRef={gameRef}>
+        {!!menu && <OilMenu start={handleStart} book={book} temporary={temporary} />}
         {!menu && (
           <View className="battle-ui game-overlay-pass-through">
-            <View className="hud">
-              <View className="portrait compact"><Image className="portraits" src={DECK_ART[hud.path]} webp mode="scaleToFill" /></View>
-              <View className="vitals">
-                <View className="hud-line">
-                  <Text className="realm-name text-xs">{path.name} · {hud.realm.full}</Text>
-                  <Text className="life-number text-sm">{hud.hp}/{hud.maxHp}</Text>
-                </View>
-                <View className="meter"><View className="life" style={{ width: `${hp}%` }} /></View>
-                <View className="cultivation-line">
-                  <View className="meter cultivation"><View className="experience" style={{ width: `${progress}%` }} /></View>
-                  <Text className="cultivation-number text-xs">修为 {hud.xp}/{hud.xpNeed}</Text>
-                </View>
-              </View>
-              <View className="hud-score">
-                <Text className="timer text-base">{clock}</Text>
-                <Text className="kills text-sm">斩妖 {hud.kills}</Text>
-              </View>
-              <View className={playing ? "pause-hit game-overlay-interactive" : "pause-hit"} hoverClass="is-pressed" onClick={playing ? handleTogglePause : undefined}>
-                <View className="pause-glyph"><View className="pause-bar" /><View className="pause-bar" /></View>
-              </View>
-            </View>
-            <View className="wave-line">
-              <Text className="wave-note text-sm">第 {hud.wave} 波  ·  灵石 {hud.spiritStones}</Text>
-              {hud.shieldLeft > 0 && <Text className="buff text-xs">护体 {hud.shieldLeft}秒</Text>}
-              {hud.hasteLeft > 0 && <Text className="buff text-xs">{hud.path === "sword" ? "御剑" : hud.path === "poison" ? "驾雾" : "飞毯"} {hud.hasteLeft}秒</Text>}
-              {!!hud.bannerActive && <Text className="buff text-xs">鬼罗幡</Text>}
-              {!!playing && hud.seconds < 4 && !hud.hasMoved && hud.shieldLeft <= 0 && !hud.bannerActive && hud.hasteLeft <= 0 && (
-                <Text className="touch-tip text-sm">推杆飞行，松手悬停</Text>
-              )}
-            </View>
+            <BattleHud hud={hud} clock={clock} pause={handleTogglePause} />
+            {!!hud.oil && !playing && (hud.status === "levelup" ? (
+              <OilUpgrade hud={hud} choose={handleUpgrade} icon={option => <ManualIcon option={option} />} />
+            ) : (
+              <OilDialog key={hud.status} hud={hud} oil={hud.oil} act={handleOil} temporary={temporary} />
+            ))}
           </View>
         )}
 
-        {hud.status === "levelup" && (
+        {!hud.oil && hud.status === "levelup" && (
           <View className="veil">
             <View className="paper-panel">
-              <Image className="panel-texture level-texture" src={PANEL} webp mode="scaleToFill" />
-              <View className="panel-wash" />
-              <View className="panel-border-line" />
+              <ScrollArt />
               <View className="chapter"><View className="hairline" /><Text className="chapter-label text-base">境界突破</Text><View className="hairline" /></View>
               <Text className="panel-title text-2xl">{hud.realm.full}</Text>
               <Text className="panel-note text-sm">择一门功法，继续修行</Text>
@@ -363,14 +388,13 @@ export default function Index() {
           </View>
         )}
 
-        {!!(paused || gameover) && (
+        {!hud.oil && !!(paused || gameover) && (
           <View className="veil">
             <View className="paper-panel">
-              <Image className="panel-texture" src={PANEL} webp mode="scaleToFill" />
-              <View className="panel-wash" />
-              <View className="panel-border-line" />
+              <ScrollArt />
               <View className="chapter"><View className="hairline" /><Text className="chapter-label text-base">{path.name} · {hud.realm.full}</Text><View className="hairline" /></View>
               <Text className="panel-title text-2xl">{gameover ? "此卷修行已尽" : confirmLeave ? "结束本局？" : "静心调息"}</Text>
+              <Text className="pause-stats text-sm">气血 {hud.hp}/{hud.maxHp} · 修为 {hud.xp}/{hud.xpNeed}</Text>
               <View className="tally">
                 <View className="tally-item text-sm"><Text className="tally-value text-xl">{hud.kills}</Text><Text>斩妖</Text></View>
                 <View className="tally-item text-sm"><Text className="tally-value text-xl">{clock}</Text><Text>历时</Text></View>
@@ -391,26 +415,27 @@ export default function Index() {
               ) : (
                 <Text className="panel-note text-sm">靠近灵石即可吸收，修为满后领悟功法</Text>
               )}
-              <View className="primary text-base" hoverClass="is-pressed" onClick={gameover ? handleReplay : () => {
+              <View className="primary text-lg" hoverClass="is-pressed" onClick={gameover ? handleReplay : () => {
                 setConfirmLeave(false)
                 handleTogglePause()
               }}>
+                <PaperSeal />
                 <Text>{gameover ? "再入仙途" : "继续修行"}</Text>
               </View>
               <View className="secondary text-sm" hoverClass="is-pressed" onClick={paused && !confirmLeave ? () => setConfirmLeave(true) : handleMenu}>
                 <Text>{confirmLeave ? "结束本局并重选" : "重选道统"}</Text>
               </View>
+              {!!paused && !confirmLeave && <BeastLink />}
             </View>
           </View>
         )}
+        </BeastShelf>
         {!!canvas.canvasInitFailed && (
           <View className="veil">
             <View className="paper-panel">
-              <Image className="panel-texture" src={PANEL} webp mode="scaleToFill" />
-              <View className="panel-wash" />
-              <View className="panel-border-line" />
+              <ScrollArt />
               <Text className="panel-title text-2xl">画卷未能展开</Text>
-              <View className="primary text-base" onClick={() => canvas.initCanvas()}><Text>重新打开</Text></View>
+              <View className="primary text-lg" onClick={() => canvas.initCanvas()}><PaperSeal /><Text>重新打开</Text></View>
             </View>
           </View>
         )}

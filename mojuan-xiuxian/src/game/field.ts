@@ -1,39 +1,21 @@
 import { tile, type PaintSet } from "./art"
 import { drawInkSprite } from "./ink-sprites"
+import { ease, heroPose } from "./motion"
 import type { GameState } from "./engine"
 
 type Brush = CanvasRenderingContext2D
 
-// 暖色落叶掠过视野两边，中央留给战斗和拾取提示。
-export function drawLeaves(ctx: Brush, time: number) {
-  for (let i = 0; i < 9; i++) {
-    const t = time * (0.48 + (i % 3) * 0.06) + i * 22.72
-    const x = (i % 2 ? 306 : 47) + 41 * Math.sin(t * 0.8)
-    const y = (i * 143 + time * (13 + i % 5)) % 740 - 10
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(t)
-    ctx.fillStyle = i % 3 ? "rgba(180,67,25,0.62)" : "rgba(202,141,42,0.68)"
-    ctx.beginPath()
-    ctx.moveTo(-4, 1)
-    ctx.quadraticCurveTo(1, -3, 5, -1)
-    ctx.quadraticCurveTo(1, 2, -4, 1)
-    ctx.fill()
-    ctx.restore()
-  }
-}
-
-export function shadow(ctx: Brush, x: number, y: number, width: number) {
+export function shadow(ctx: Brush, x: number, y: number, width: number, contact = false) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(1, 0.28)
-  ctx.fillStyle = "rgba(41,54,53,0.13)"
+  ctx.fillStyle = contact ? "rgba(31,42,42,.22)" : "rgba(41,54,53,0.13)"
   ctx.beginPath()
   ctx.moveTo(-width * 1.24, 1)
   ctx.quadraticCurveTo(-width * 0.18, -width * 1.42, width, -1)
   ctx.quadraticCurveTo(width * 0.26, width * 1.51, -width * 1.24, 1)
   ctx.fill()
-  ctx.fillStyle = "rgba(29,45,45,0.11)"
+  ctx.fillStyle = contact ? "rgba(23,35,35,.25)" : "rgba(29,45,45,0.11)"
   ctx.beginPath()
   ctx.arc(0, 0, width * 0.49, 0, Math.PI * 2)
   ctx.fill()
@@ -116,20 +98,16 @@ export function drawCultivator(ctx: Brush, state: GameState, color: string, art?
   const p = state.player
   const moving = !!(p.dirX || p.dirY)
   const fast = state.buffs.haste > 0
-  // 施法不锁移动。临终与受击优先，打断后不重放过期的出招。
   const fallen = state.status === "gameover"
-  const flight = Math.floor(state.time * 3.2 + p.walkPhase * 2 / Math.PI) % 4
-  const frame = fallen ? (p.fallLeft > 0.34 ? 6 : 7)
-    : p.invuln > 0.39 ? 6
-    : p.castLeft > 0 ? (p.castLeft > 0.16 ? 4 : 5)
-    : flight
+  const frame = heroPose(state)
+  const lift = fallen ? 0 : 1.15 * Math.sin(state.time * 3.15) + .45 * Math.sin(p.walkPhase)
   const feet = p.y + 34
   shadow(ctx, p.x, feet + 11, 14 + Math.sin(state.time * 3) * 1.65)
   if (p.walking) wind(ctx, state, color)
-  if (fast && !fallen) mount(ctx, state, feet, art)
+  if (fast && !fallen) mount(ctx, state, feet + lift, art)
   else if (!fallen) {
     ctx.save()
-    ctx.translate(p.x, feet)
+    ctx.translate(p.x, feet + lift)
     ctx.scale(1, 0.27)
     for (let i = 0; i < 2; i++) {
       const a = state.time * 2.3 + i * Math.PI
@@ -154,10 +132,11 @@ export function drawCultivator(ctx: Brush, state: GameState, color: string, art?
     ctx.shadowColor = "#fff8df"
     ctx.shadowBlur = 6
   }
-  if (!fallen && p.invuln > 0) ctx.globalAlpha = 0.82 + 0.18 * Math.cos(p.invuln * 38)
-  if (fallen) ctx.translate(0, 9 * Math.min(1, (0.5 - p.fallLeft) / 0.24))
-  if (art?.walker) art.walker(ctx, state.path, p.heading, frame, p.x, p.y, 77)
-  else if (art?.sprite) art.sprite(ctx, tile[state.path], p.x, p.y, 54, p.facing < 0)
+  // 无敌护身只留外圈。真正受到伤害才有一次短促明暗变化。
+  if (!fallen && p.hurtLeft > 0) ctx.globalAlpha = 1 - .18 * Math.sin(p.hurtLeft / .16 * Math.PI)
+  if (fallen) ctx.translate(0, 9 * ease((.5 - p.fallLeft) / .28))
+  if (art?.walker) art.walker(ctx, state.path, p.heading, frame, p.x, p.y, 80, p.motion, lift)
+  else if (art?.sprite) art.sprite(ctx, tile[state.path], p.x, p.y, 80, p.facing < 0)
   else drawInkSprite(ctx, "cultivator", p.x, p.y, 2.9)
   ctx.restore()
   if (moving) {

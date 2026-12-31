@@ -1,9 +1,10 @@
 import { Image, Text, View } from "@tarojs/components"
 import { useEffect, useRef, useState } from "react"
 import { PATH_INFO, type PathId } from "@/game/engine"
-import { DECK_ART, DECK_NIGHT } from "@/game/art"
+import { DECK_ART } from "@/game/art"
 import { OUT_MS, SETTLE_MS, cardPose, rotateDeck, schools, swipeStep, type Direction } from "@/game/deck"
 import { getPointerPoint, pointerEnded } from "@/lib/pointer"
+import { BeastLink } from "./BeastBook"
 
 type Finger = NonNullable<ReturnType<typeof getPointerPoint>> & { at: number }
 
@@ -15,7 +16,17 @@ function Painting({ id }: { id: PathId }) {
   return <Image className="deck-painting" webp src={DECK_ART[id]} mode="aspectFill" onError={() => setFailed(true)} />
 }
 
-export default function SchoolDeck({ start }: { start: (id: PathId) => void }) {
+export type Mode = "oil" | "endless"
+
+type DeckProps = {
+  start: (id: PathId, mode: Mode, skip?: boolean) => void
+  preferred: Mode
+  canSkip: boolean
+  read: () => void
+  endings: number
+}
+
+export default function SchoolDeck({ start, preferred, canSkip, read, endings }: DeckProps) {
   const [front, setFront] = useState(0)
   const [exit, setExit] = useState<Direction | 0>(0)
   const [settling, setSettling] = useState(false)
@@ -85,11 +96,19 @@ export default function SchoolDeck({ start }: { start: (id: PathId) => void }) {
     else setPull(0)
   }
 
+  function enter(mode: Mode, skip = false) {
+    if (!exit && !finger.current) start(schools[front], mode, skip)
+  }
+
   return (
     <View className="opening">
-      <Image className="deck-night" src={DECK_NIGHT} webp mode="aspectFill" />
-      <View className="deck-title">
-        <View className="deck-rule" /><Text className="text-xl">择一道统</Text><View className="deck-rule" />
+      <View className="deck-glaze" />
+      <View className="deck-title oil-deck-title">
+        <BeastLink deck />
+        <View className="deck-rule" /><Text className="text-2xl">择一道统</Text><View className="deck-rule" />
+        <View className="oil-bookmark text-sm" hoverClass="is-pressed" onClick={read}>
+          <Text>见闻 {endings}/2</Text>
+        </View>
       </View>
       <View className="deck-stage" onTouchStart={begin} onTouchMove={move} onTouchEnd={end}
         onTouchCancel={cancel} onClick={() => { if (Date.now() > ignoreUntil.current) turn(1) }}>
@@ -118,11 +137,26 @@ export default function SchoolDeck({ start }: { start: (id: PathId) => void }) {
       <View className="deck-progress">
         {schools.map((id, i) => <View key={id} className={front === i ? "deck-dot deck-current" : "deck-dot"} />)}
       </View>
-      <View className="deck-start text-lg" hoverClass="is-pressed"
-        onClick={() => { if (!exit && !finger.current) start(schools[front]) }}>
-        <View className="deck-jewel" /><Text>入道修行</Text><View className="deck-jewel" />
+      <View className="oil-entrances">
+        <View className={preferred === "oil" ? "deck-start oil-entry" : "deck-start oil-entry oil-unselected"}
+          hoverClass="is-pressed" onClick={() => enter("oil")}>
+          <Text className="text-lg">入卷 · 小次山</Text>
+          <Text className="oil-deck-note text-xs">首卷 七文灯油</Text>
+        </View>
+        <View className={preferred === "endless" ? "deck-start oil-entry" : "deck-start oil-entry oil-unselected"}
+          hoverClass="is-pressed" onClick={() => enter("endless")}>
+          <Text className="text-lg">无尽试炼</Text>
+          <Text className="oil-deck-note text-xs">巡游山海 · 斩妖</Text>
+        </View>
       </View>
-      <Text className="deck-tip text-sm">左右滑动或轻点立绘切换流派</Text>
+      <View className="oil-deck-foot">
+        <Text className="deck-tip text-sm">左右滑动或轻点立绘切换流派</Text>
+        {!!canSkip && (
+          <View className="oil-skip text-sm" hoverClass="is-pressed" onClick={() => enter("oil", true)}>
+            <Text>略过旧账</Text>
+          </View>
+        )}
+      </View>
     </View>
   )
 }

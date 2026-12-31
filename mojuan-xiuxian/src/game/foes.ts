@@ -1,25 +1,140 @@
 import { tile, type PaintSet } from "./art"
+import { BEASTS, RANK_TITLE, beastIndex } from "./bestiary"
 import { shadow } from "./field"
 import type { Enemy, GameState } from "./engine"
-import { drawInkSprite } from "./ink-sprites"
 import { GAME_W, GAME_H } from "./viewport"
+import { ease, foePose, POUNCE_DISTANCE, POUNCE_HALF_TIME } from "./motion"
+import { wildBusy } from "./wild-attacks"
 
 type Brush = CanvasRenderingContext2D
-type Body = Pick<Enemy, "kind" | "radius" | "scale" | "x" | "y" | "heading">
+type Body = Pick<Enemy, "kind" | "rank" | "heading" | "motion">
 const TAU = 2 * Math.PI
-const SIZE = { wolf: 3.88, spider: 3.94, corpse: 3.9, wraith: 4.05, demon: 4.1 }
+// 顺序同图录。绘制尺寸只随阶位改变，受击半径、难度成长和死亡帧都不改变身量。
+const SIZE = [50, 46, 54, 50, 76, 72, 80, 76, 112]
 const COLOR = { wolf: "#bc3424", spider: "#a12b23", corpse: "#58355f", wraith: "#863660", demon: "#ba370f" }
+const FONT = "'KaiTi','STKaiti',serif"
 
 function pose(ctx: Brush, e: Body, frame: number, x: number, y: number, art?: PaintSet) {
-  const size = e.radius * SIZE[e.kind]
-  if (art?.beast?.(ctx, e.kind, e.heading, frame, x, y, size)) return
+  const index = beastIndex(e.kind, e.rank)
+  const size = SIZE[index]
+  if (art?.beast?.(ctx, e.kind, e.heading, frame, x, y, size, e.motion, e.rank)) return
   if (art?.sprite) {
     const left = e.heading >= 3 && e.heading <= 5
-    const flip = e.kind === "wraith" || e.kind === "demon" ? left : !left
-    art.sprite(ctx, e.kind === "corpse" ? tile.jiangshi : tile[e.kind], x, y, size, flip)
+    art.sprite(ctx, e.kind === "corpse" ? tile.jiangshi : tile[e.kind], x, y, size, left)
   } else {
-    drawInkSprite(ctx, e.kind, x, y, e.scale * 1.25)
+    // 两张图集均未就绪时暂用兽名印，避免开局闪现旧怪物。
+    const name = BEASTS[beastIndex(e.kind)].name
+    ctx.save()
+    ctx.fillStyle = "#203037"
+    ctx.beginPath()
+    ctx.arc(x, y, size * .33, 0, TAU)
+    ctx.fill()
+    ctx.strokeStyle = "#cfb37f"
+    ctx.lineWidth = 1.3
+    ctx.stroke()
+    ctx.font = `bold ${Math.floor(size * .52 / Math.max(2, name.length))}px ${FONT}`
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    ctx.fillStyle = "#fff4df"
+    ctx.fillText(name, x, y)
+    ctx.restore()
   }
+}
+
+// 足下两道墨痕，端点鎏金。只沿横向铺开，和可造成伤害的圆环区分。
+function crest(ctx: Brush, x: number, y: number, size: number, boss: boolean) {
+  const w = size * .39
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.fillStyle = boss ? "rgba(33,49,61,.66)" : "rgba(39,58,57,.5)"
+  ctx.beginPath()
+  ctx.moveTo(-w, 0)
+  ctx.quadraticCurveTo(0, 13, w, 0)
+  ctx.quadraticCurveTo(0, 5, -w, 0)
+  ctx.fill()
+  ctx.strokeStyle = boss ? "#f9c476" : "#d5c399"
+  ctx.lineWidth = boss ? 1.5 : 1
+  ctx.beginPath()
+  ctx.moveTo(-w, 0)
+  ctx.quadraticCurveTo(0, 12, w, 0)
+  if (boss) {
+    ctx.moveTo(-w * .64, 6)
+    ctx.quadraticCurveTo(0, 12, w * .64, 6)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
+// 名签固定在地面坐标上方，避开扑击起伏、受击后坐及主角身形。
+function nameplate(ctx: Brush, state: GameState, e: Enemy, x: number, y: number, casting: boolean) {
+  const index = beastIndex(e.kind, e.rank)
+  const { name, rank } = BEASTS[index]
+  const common = rank === "common", boss = rank === "boss"
+  if (common && e.hp >= e.maxHp) return
+  const tracked = state.oil?.elite === e.id
+  // 首卷的引铃目标已有常驻血条，头顶仅留阶位小印。破甲时让位给裂纹倒计时。
+  if (tracked && state.oil?.boss?.phase === "broken") return
+  const width = common ? 23 : tracked ? 27 : 32 + name.length * (boss ? 14 : 12)
+  const top = y - SIZE[index] * .5 - (common ? 4 : 14)
+  const gap = Math.max(Math.abs(state.player.x - x) - width / 2, Math.abs(state.player.y - top) - 12)
+  const opacity = ease((gap - 10) / 19)
+  if (!opacity) return
+  // 两道名签靠拢时，让首领或先入场的同阶异兽居前，避免名字叠字。
+  if (!common) {
+    for (const other of state.enemies) {
+      if (other.id === e.id || (other.rank !== "elite" && other.rank !== "boss")) continue
+      if (other.rank === rank ? other.id > e.id : boss) continue
+      const otherTop = other.y - SIZE[beastIndex(other.kind, other.rank)] * .5 - 14
+      if (Math.abs(otherTop - top) < 24 && Math.abs(other.x - x) < width / 2 + 44) return
+    }
+  }
+  ctx.save()
+  ctx.translate(x, top)
+  ctx.globalAlpha *= opacity
+  const half = width / 2
+  const trim = boss ? "#ecc47d" : "#d2bf96"
+  const ink = "#192c30"
+  if (!common && !casting) {
+    ctx.fillStyle = "rgba(21,34,38,.89)"
+    ctx.beginPath()
+    ctx.moveTo(-half - 5, -6)
+    ctx.lineTo(-half + 1, -9)
+    ctx.lineTo(half + 4, -8)
+    ctx.lineTo(half + 1, -4)
+    ctx.lineTo(half + 5, 5)
+    ctx.lineTo(half, 8)
+    ctx.lineTo(-half - 4, 8)
+    ctx.lineTo(-half - 1, 1)
+    ctx.fill()
+    ctx.fillStyle = boss ? "#973c2c" : "#3a5e5c"
+    ctx.fillRect(-half + 1, -7, 24, 14)
+    ctx.fillStyle = trim
+    ctx.fillRect(-half, -9, width, .8)
+    ctx.fillRect(-half + 24, -5, .8, 10)
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    ctx.font = `bold 10px ${FONT}`
+    ctx.fillStyle = "#fff0c6"
+    ctx.fillText(RANK_TITLE[rank], -half + 13, 0)
+    if (!tracked) {
+      ctx.font = `bold ${boss ? 13 : 12}px ${FONT}`
+      ctx.fillStyle = "#fff8e7"
+      ctx.fillText(name, 13, 0)
+    }
+  }
+  if (!tracked) {
+    const h = boss ? 4 : common ? 2 : 3
+    const barY = common ? 0 : 8
+    ctx.fillStyle = common ? "rgba(40,24,18,.68)" : ink
+    ctx.fillRect(-half - 1, barY - 1, width + 2, h + 2)
+    ctx.fillStyle = e.hitFlash > 0 ? "#ffb64c" : common ? "#be3929" : "#ce5138"
+    ctx.fillRect(-half, barY, width * Math.max(0, e.hp / e.maxHp), h)
+    if (boss) {
+      ctx.fillStyle = trim
+      ctx.fillRect(-.7, barY - 1, 1.4, h + 2)
+    }
+  }
+  ctx.restore()
 }
 
 // 蓄势时锁定进攻方向，先在地面露出朱色的弧线，再沿攻击方向劈下。
@@ -132,27 +247,63 @@ export function drawImpact(ctx: Brush, path: GameState["path"], x: number, y: nu
 export function drawFoe(ctx: Brush, state: GameState, e: Enemy, art?: PaintSet) {
   const r = e.radius
   const a = e.attack
+  const casting = !state.oil && wildBusy(state, e)
   const angle = e.heading * Math.PI / 4
   const hurt = e.hitFlash > 0
   let x = e.x, y = e.y
-  let frame = e.stride < 0.5 ? 0 : 1
-  const stride = Math.abs(Math.sin(e.stride * TAU))
-  if (e.kind === "wraith") y -= 3 + Math.sin(state.time * 4 + e.phase) * 3
-  else if (!a) y -= stride * (e.kind === "corpse" ? 4.8 : r * 0.13)
-  shadow(ctx, x, e.y + r, r * (e.kind === "wraith" ? 0.75 : 1.05))
-  if (a) {
-    if (a < 0.75) warning(ctx, e, angle)
-    const thrust = a < 0.36 ? -a : a < 0.5 ? (a - 0.36) * 7 - 0.36 : Math.max(0, (0.86 - a) * 1.72)
-    x += Math.cos(angle) * r * thrust
-    y += Math.sin(angle) * r * thrust
-    frame = a < 0.42 ? 2 : a < 0.78 ? 3 : 0
+  const frame = foePose(e)
+  const gait = ease(e.motion?.gait ?? 1)
+  const beat = Math.sin(e.stride * TAU)
+  if (e.kind === "wraith") y -= 3 + Math.sin(state.time * 3.6 + e.phase) * 2.2
+  else if (gait) {
+    if (e.kind === "corpse") {
+      const t = Math.min(1, e.stride / .84)
+      y -= 4.5 * Math.sin(t * Math.PI) ** 2 * gait
+    } else if (e.kind === "wolf") {
+      y -= (1 - Math.cos(e.stride * TAU)) * 1.12 * gait
+    } else if (e.kind === "spider") {
+      // 肥遗六足交替，蛇身横摆。夔以独足落地，每周期仅有一次起伏。
+      const sway = beat * .68 * gait
+      x -= Math.sin(angle) * sway
+      y += Math.cos(angle) * sway - beat * beat * gait * r * .045
+    } else {
+      y -= (1 - Math.cos(e.stride * TAU)) * 2.1 * gait
+    }
+  }
+  let groundX = e.x, groundY = e.y
+  const mob = state.oil?.mobs[e.id]
+  if (mob?.move === "pounce" && (mob.wind > 0 || a >= .5)) {
+    // 伤害和位置仍在扑中的瞬间结算。用判定前后各 80 ms 走完弧线，
+    // 后半段扣掉已经计入世界坐标的位移，让身体、投影、血条同步落地。
+    const struck = a >= .5
+    const t = ease(.5 + (struck ? a - .5 : -mob.wind) / (2 * POUNCE_HALF_TIME))
+    const shift = POUNCE_DISTANCE * (struck ? t - 1 : t)
+    const dx = shift * Math.cos(mob.angle), dy = shift * Math.sin(mob.angle)
+    x += dx
+    y += dy - 4 * Math.sin(Math.PI * t)
+    groundX += dx
+    groundY += dy
+  }
+  const size = SIZE[beastIndex(e.kind, e.rank)]
+  const floor = groundY + size * (e.kind === "demon" ? .41 : .36)
+  shadow(ctx, groundX, floor, size * (e.kind === "wraith" ? .18 : .27), e.rank === "common")
+  if (!casting && (e.rank === "elite" || e.kind === "demon")) crest(ctx, groundX, floor, size, e.kind === "demon")
+  if (a && !casting) {
+    if (!state.oil && a < 0.75) warning(ctx, e, angle)
+    if (!state.oil || (mob && mob.move !== "pounce")) {
+      const crouch = ease(a / .32) - ease((a - .32) / .18)
+      const release = ease((a - .32) / .2) - ease((a - .52) / .39)
+      const thrust = -.21 * crouch + .48 * release
+      const power = r * (state.oil ? .56 : 1)
+      x += Math.cos(angle) * power * thrust
+      y += Math.sin(angle) * power * thrust + power * (.1 * crouch - .065 * release)
+    }
   }
   if (hurt) {
-    const elapsed = 1 - e.hitFlash / 0.16
-    const recoil = Math.sin(elapsed * Math.PI) * (e.kind === "demon" ? 2.2 : 5)
-    x += e.hitX * recoil
-    y += e.hitY * recoil - recoil * 0.45
-    if (elapsed < 0.77) frame = 4
+    const elapsed = 1 - (e.recoil?.left ?? e.hitFlash) / .16
+    const recoil = Math.sin(elapsed * Math.PI) ** 2 * (a ? 1 : e.kind === "demon" ? 1.65 : 3.4)
+    x += (e.recoil?.x ?? e.hitX) * recoil
+    y += (e.recoil?.y ?? e.hitY) * recoil - recoil * .35
   }
   pose(ctx, e, frame, x, y, art)
   if (e.poisonTime > 0) {
@@ -162,14 +313,8 @@ export function drawFoe(ctx: Brush, state: GameState, e: Enemy, art?: PaintSet) 
     ctx.fill()
   }
   if (hurt) spark(ctx, x, y, r, Math.atan2(e.hitY, e.hitX) - 0.65, 1 - e.hitFlash / 0.16, "#e57d14")
-  if (e.hp < e.maxHp) {
-    const w = e.kind === "demon" ? 48 : 23
-    const top = y - r * 1.57 - 6
-    ctx.fillStyle = "rgba(40,24,18,0.62)"
-    ctx.fillRect(x - w / 2, top, w, 3.5)
-    ctx.fillStyle = hurt ? "#ffb037" : "#be3524"
-    ctx.fillRect(x - w / 2, top, w * Math.max(0, e.hp / e.maxHp), 3.5)
-  }
+  const hammer = mob?.move === "hammer" && mob.wind > 0 && Math.sin(mob.angle) < 0
+  nameplate(ctx, state, e, groundX, groundY, casting || hammer)
 }
 
 export function drawDeaths(ctx: Brush, state: GameState, art?: PaintSet) {

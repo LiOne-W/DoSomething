@@ -19,11 +19,13 @@ const {loadAtlas} = await import('../mojuan-xiuxian/src/game/art.ts')
 const images=[]
 let atlas
 const textures=loadAtlas({createImage:()=>{const img={};images.push(img);return img}},x=>{atlas=x})
-for(const size of [576,1254,1152,1920]){
+for(const size of [576,1536,2016,1920]){
   const im=images.shift()
-  im.width=size;im.height=size===1920?1280:size
+  im.width=size;im.height=size===1920?2032:size
   im.onload()
 }
+assert.equal(atlas.meadow?.width,1536)
+assert.equal(atlas.scenery?.width,2016)
 const origRandom=Math.random
 function scenario(api,school,graphics){
  let seed=33
